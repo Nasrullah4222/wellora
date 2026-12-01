@@ -23,8 +23,8 @@ export async function findMatchingProviders(conn, { role, service, mode, latitud
     where.push(
       "ls.last_location_update >= NOW() - make_interval(mins => $3::integer)",
       "ls.latitude IS NOT NULL AND ls.longitude IS NOT NULL",
-      "ls.latitude BETWEEN $4 - $6 AND $4 + $6",
-      "ls.longitude BETWEEN $5 - $7 AND $5 + $7",
+      "ls.latitude BETWEEN $4::numeric - $6::numeric AND $4::numeric + $6::numeric",
+      "ls.longitude BETWEEN $5::numeric - $7::numeric AND $5::numeric + $7::numeric",
     );
   }
 
