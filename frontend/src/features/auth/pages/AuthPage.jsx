@@ -6,6 +6,7 @@
  *               directly at /auth?portal=admin); admin accounts cannot self-register.
  */
 import { Navigate, useSearchParams } from "react-router-dom";
+import { BrandLogo } from "@/shared/components/BrandLogo";
 import { Icon } from "@/shared/components/Icon";
 import { Spinner } from "@/shared/components/Feedback";
 import { RolePicker } from "../components/RolePicker";
@@ -22,7 +23,10 @@ export default function AuthPage() {
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
       <section className="hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
-        <div className="font-display text-2xl font-extrabold">Wellora</div>
+        <BrandLogo
+          imageClassName="h-10 w-10"
+          nameClassName="font-display text-2xl font-extrabold text-white"
+        />
         <div>
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
             <Icon name="shield" size={16} /> Connected care, made simpler
@@ -47,6 +51,7 @@ export default function AuthPage() {
 
       <section className="flex items-center justify-center p-6">
         <form onSubmit={form.submit} className="flex w-full max-w-md flex-col gap-4">
+          <BrandLogo className="mb-1 lg:hidden" />
           <span className="text-xs font-bold uppercase tracking-wider text-brand">
             {isRegister ? "Create your account" : isAdminLogin ? "Administrator access" : "Welcome back"}
           </span>

@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Avatar } from "@/shared/components/Avatar";
+import { BrandLogo } from "@/shared/components/BrandLogo";
 import { Icon } from "@/shared/components/Icon";
 import { useAuth } from "@/features/auth/hooks/AuthContext";
 import { navigation } from "./navigation";
@@ -28,12 +29,12 @@ export default function AppLayout() {
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-white px-3.5 transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
       >
-        <div className="flex h-[76px] items-center gap-2.5 px-2.5 font-display text-xl font-extrabold text-navy">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
-            <Icon name="shield" size={18} />
-          </span>
-          Wellora
-        </div>
+        <BrandLogo
+          to="/dashboard"
+          className="h-[76px] px-2.5"
+          imageClassName="h-8 w-8"
+          nameClassName="font-display text-xl font-extrabold text-navy"
+        />
         <div className="px-2.5 pb-2 text-xs font-bold uppercase tracking-wider text-muted">{user.role} workspace</div>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
@@ -87,7 +88,11 @@ export default function AppLayout() {
           <button onClick={() => setOpen(true)} aria-label="Open navigation" className="rounded-lg p-2 hover:bg-white">
             <Icon name="menu" />
           </button>
-          <span className="font-display text-lg font-extrabold text-navy">Wellora</span>
+          <BrandLogo
+            to="/dashboard"
+            imageClassName="h-8 w-8"
+            nameClassName="font-display text-lg font-extrabold text-navy"
+          />
         </header>
         <main className="mx-auto max-w-6xl p-5 sm:p-8">
           <Outlet />
