@@ -5,7 +5,7 @@
  */
 import { ACTIVE_DB_STATUSES, ROLES } from "../models/constants.js";
 import { getAdminAccess, platformStats } from "../models/admins.js";
-import { countBookings, expireStale, listUpcoming } from "../models/appointments.js";
+import { countBookings, listUpcoming } from "../models/appointments.js";
 import { sumPaidCents } from "../models/payments.js";
 import { countReportsForPatient } from "../models/reports.js";
 import { bookingView, ok } from "../views/index.js";
@@ -13,6 +13,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { nowLocal } from "../utils/helpers.js";
 import { toCents } from "../utils/pricing.js";
+import { sweepExpiredAppointments } from "../services/appointmentService.js";
 
 /*
  * @feature: Role-based Dashboard
@@ -22,8 +23,8 @@ import { toCents } from "../utils/pricing.js";
  */
 export const show = asyncHandler(async (req, res) => {
   const { id, role } = req.user;
-  if (role === ROLES.ADMIN) return adminOverview(id, res);
-  await expireStale();
+  if (role === ROLES.ADMIN) return adminOverview(id, res, req.app.get("io"));
+  await sweepExpiredAppointments(req.app.get("io"));
   const now = new Date();
   const dayStart = nowLocal().startOf("day");
   const total = await sumPaidCents(role, id);
@@ -54,12 +55,12 @@ export const show = asyncHandler(async (req, res) => {
   return ok(res, { stats, upcoming: upcoming.map(bookingView) });
 });
 
-async function adminOverview(adminId, res) {
+async function adminOverview(adminId, res, io) {
   const access = await getAdminAccess(adminId);
   if (!access?.active) throw new ApiError(403, "this administrator account is not active");
   if (!access.permissions.read) throw new ApiError(403, "your admin account is not allowed to read");
 
-  await expireStale();
+  await sweepExpiredAppointments(io);
   const s = await platformStats();
   const stats = [
     { key: "patients", label: "Patients", value: Number(s.patients), kind: "count" },

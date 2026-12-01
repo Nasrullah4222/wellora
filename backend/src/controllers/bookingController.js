@@ -12,30 +12,18 @@
  */
 import { z } from "zod";
 import { transaction } from "../config/database.js";
-import { BOOKING, DAY_SLOTS, ROLES, VISIT, canTransition, fromDbStatus, isProfessional, toDbStatus, toDbVisit } from "../models/constants.js";
+import { BOOKING, ROLES, canTransition, fromDbStatus, isProfessional, toDbStatus } from "../models/constants.js";
 import {
-  expireStale, findBookingById, findOrCreateService, insertAppointment, listBookings, lockAppointment,
-  lockProvider, patientAddress, setStatus, slotIsTaken,
+  findBookingById, listBookings, lockAppointment, lockProvider, setStatus,
 } from "../models/appointments.js";
 import { balanceOnAccept, balanceOnComplete, balanceOnRefund, createPaidPayment, lockPaidAmountCents, refundPayment } from "../models/payments.js";
 import { insertRating, lockValidationStatus, requestValidation, respondToValidation } from "../models/validations.js";
 import { bookingView, ok } from "../views/index.js";
-import { env } from "../config/env.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { nowLocal, parseLocal } from "../utils/helpers.js";
 import { feeCentsForRole } from "../utils/pricing.js";
+import { sweepExpiredAppointments, cancelAppointmentRequest } from "../services/appointmentService.js";
 
-export const createSchema = z.object({
-  professionalId: z.number().int().positive(),
-  visitType: z.enum([VISIT.VIRTUAL, VISIT.IN_PERSON, VISIT.HOME]),
-  service: z.string().trim().min(1).max(100),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
-  notes: z.string().max(1000).optional().default(""), // no column in the schema: accepted, not stored
-  isEmergency: z.boolean().optional().default(false),
-  serviceAddress: z.string().trim().max(255).optional(), // defaults to the patient's address for home visits
-});
 export const statusSchema = z.object({ status: z.enum(Object.values(BOOKING)) });
 export const confirmSchema = z.object({
   rating: z.number().int().min(1).max(5).optional(),
@@ -43,69 +31,13 @@ export const confirmSchema = z.object({
 });
 export const disputeSchema = z.object({ feedback: z.string().trim().min(1).max(1000) });
 
-/** Returns a user-facing message when the professional/visit-type combination is invalid. */
-function visitTypeError(role, visit) {
-  if (role === ROLES.NURSE && visit !== VISIT.HOME) return "nurses provide home visits only";
-  if (role === ROLES.DOCTOR && visit === VISIT.HOME) return "doctors offer virtual or in-person visits";
-  return "";
-}
-
-/** The provider must answer before the deadline; emergencies get a much shorter window. */
-function responseDeadline(scheduledAt, isEmergency) {
-  const ms = isEmergency ? env.booking.emergencyResponseMinutes * 60_000 : env.booking.responseHours * 3_600_000;
-  return new Date(Math.min(Date.now() + ms, scheduledAt.getTime()));
-}
-
-/*
- * @feature: Create Booking
- * @description: POST /bookings (patients only). Validates professional, visit type and
- *               time, then inserts a PENDING appointment. The provider's Users row is locked
- *               (SELECT ... FOR UPDATE) while the slot is checked so two patients cannot
- *               take the same slot. The service is looked up / created in Services.
- */
-export const create = asyncHandler(async (req, res) => {
-  const { professionalId, visitType, service, date, time, isEmergency } = req.body;
-  const when = parseLocal(date, time);
-  if (!when.isValid || !DAY_SLOTS.includes(time)) throw new ApiError(400, "invalid date or time");
-  if (when <= nowLocal()) throw new ApiError(400, "please choose a time in the future");
-  const scheduledAt = when.toJSDate();
-
-  await expireStale();
-  const appointmentId = await transaction(async (conn) => {
-    const pro = await lockProvider(conn, professionalId);
-    if (!pro || !isProfessional(pro.role) || !pro.accepting) throw new ApiError(404, "professional not available");
-
-    const message = visitTypeError(pro.role, visitType);
-    if (message) throw new ApiError(400, message);
-
-    if (await slotIsTaken(conn, professionalId, scheduledAt)) {
-      throw new ApiError(409, "that time slot was just taken, please choose another");
-    }
-
-    const serviceId = await findOrCreateService(conn, service, toDbVisit(visitType));
-    const serviceAddress = visitType === VISIT.HOME ? req.body.serviceAddress || (await patientAddress(conn, req.user.id)) : null;
-
-    return insertAppointment(conn, {
-      patientId: req.user.id,
-      providerId: professionalId,
-      serviceId,
-      serviceAddress,
-      isEmergency,
-      scheduledAt,
-      responseDeadline: responseDeadline(scheduledAt, isEmergency),
-    });
-  });
-
-  return ok(res, bookingView(await findBookingById(appointmentId)), 201);
-});
-
 /*
  * @feature: List My Bookings
  * @description: GET /bookings?status=pending. Patients get their own appointments;
  *               providers get requests/assignments addressed to them.
  */
 export const list = asyncHandler(async (req, res) => {
-  await expireStale();
+  await sweepExpiredAppointments(req.app.get("io"));
   const status = req.query.status ? String(req.query.status) : null;
   if (status && !Object.values(BOOKING).includes(status)) throw new ApiError(400, "unknown status filter");
   const bookings = await listBookings(req.user.role, req.user.id, status && toDbStatus(status));
@@ -127,7 +59,15 @@ async function loadOwned(conn, req) {
  */
 export const updateStatus = asyncHandler(async (req, res) => {
   const next = req.body.status;
-  await expireStale();
+  await sweepExpiredAppointments(req.app.get("io"));
+
+  if (next === BOOKING.CANCELLED && req.user.role === ROLES.PATIENT) {
+    return ok(res, bookingView(await cancelAppointmentRequest({
+      appointmentId: Number(req.params.id),
+      patientId: req.user.id,
+      io: req.app.get("io"),
+    })));
+  }
 
   await transaction(async (conn) => {
     const row = await loadOwned(conn, req);

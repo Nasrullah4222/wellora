@@ -8,9 +8,11 @@ import { Router } from "express";
 import { authRequired, requireRoles } from "../middlewares/auth.js";
 import { uploadSingleFile } from "../middlewares/upload.js";
 import { validate } from "../middlewares/validate.js";
+import { rateLimit } from "../middlewares/rateLimit.js";
 import { ROLES } from "../models/constants.js";
 import * as auth from "../controllers/authController.js";
 import * as bookings from "../controllers/bookingController.js";
+import * as appointments from "../controllers/appointmentController.js";
 import * as dashboard from "../controllers/dashboardController.js";
 import * as payments from "../controllers/paymentController.js";
 import * as pros from "../controllers/professionalController.js";
@@ -20,6 +22,7 @@ import * as users from "../controllers/userController.js";
 const router = Router();
 const { PATIENT, NURSE, DOCTOR } = ROLES;
 const CARE_ROLES = requireRoles(PATIENT, DOCTOR, NURSE); // admins have their own console; these screens are for care users
+const PROVIDER_ROLES = requireRoles(DOCTOR, NURSE);
 
 router.get("/health", (_req, res) => res.json({ status: "ok" }));
 router.post("/auth/register", validate(auth.registerSchema, "please provide a valid name, email, role and a password of at least 8 characters"), auth.register);
@@ -38,10 +41,23 @@ router.get("/professionals/:id/slots", pros.slots);
 
 // Bookings
 router.get("/bookings", CARE_ROLES, bookings.list);
-router.post("/bookings", requireRoles(PATIENT), validate(bookings.createSchema, "please complete all booking details"), bookings.create);
+router.post("/bookings", requireRoles(PATIENT), rateLimit({ limit: 5, keyPrefix: "booking-request" }), validate(appointments.requestSchema, "please complete all appointment details"), appointments.createRequest);
 router.patch("/bookings/:id/status", CARE_ROLES, validate(bookings.statusSchema, "status is required"), bookings.updateStatus);
 router.post("/bookings/:id/confirm", requireRoles(PATIENT), validate(bookings.confirmSchema, "rating must be between 1 and 5"), bookings.confirm);
 router.post("/bookings/:id/dispute", requireRoles(PATIENT), validate(bookings.disputeSchema, "please describe what went wrong"), bookings.dispute);
+
+router.post("/appointments/requests", requireRoles(PATIENT), rateLimit({ limit: 5, keyPrefix: "appointment-request" }), validate(appointments.requestSchema, "please complete all appointment details"), appointments.createRequest);
+router.get("/appointments", CARE_ROLES, bookings.list);
+router.get("/appointments/:id", CARE_ROLES, appointments.get);
+router.post("/appointments/:id/accept", PROVIDER_ROLES, appointments.accept);
+router.post("/appointments/:id/decline", PROVIDER_ROLES, appointments.decline);
+router.post("/appointments/:id/cancel", requireRoles(PATIENT), appointments.cancel);
+router.post("/appointments/:id/meeting", requireRoles(DOCTOR), validate(appointments.meetingSchema, "enter a valid Zoom or Google Meet URL"), appointments.setMeeting);
+
+router.get("/providers/availability", PROVIDER_ROLES, appointments.getAvailability);
+router.put("/providers/availability", PROVIDER_ROLES, validate(appointments.availabilitySchema, "please provide a valid weekly schedule"), appointments.putAvailability);
+router.put("/providers/location", PROVIDER_ROLES, rateLimit({ limit: 30, keyPrefix: "provider-location" }), validate(appointments.locationSchema, "provide valid location coordinates"), appointments.updateLocation);
+router.put("/providers/availability/status", PROVIDER_ROLES, validate(appointments.providerStatusSchema, "provide valid online and availability status"), appointments.updateProviderStatus);
 
 // Reports
 router.get("/reports", CARE_ROLES, reports.list);

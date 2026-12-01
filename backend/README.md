@@ -12,10 +12,16 @@ npm run dev                     # http://localhost:8080/api/v1/health
 The API **never creates or alters tables**. On start it checks that the tables it needs exist
 (PostgreSQL folds unquoted names to lower case, so `Users` in the SQL is the table `users`)
 and exits with a clear message otherwise. `database/schema.sql` is the PostgreSQL version of the
-DBML diagram, including the `admins` table. All date-time columns are `TIMESTAMPTZ`.
+DBML diagram, including `admins`, broadcast appointment recipients, and recurring provider availability.
+All date-time columns are `TIMESTAMPTZ`.
 For Supabase, enable `DB_SSL=true`. If Node reports an untrusted/self-signed certificate,
 download the database CA certificate from the Supabase Dashboard's Database Settings > SSL Configuration
 and set `DB_SSL_CA` to its PEM contents. Certificate verification remains enabled; do not disable it.
+
+For an existing Supabase database, do not run the schema creation script. Review and manually apply
+[`database/migrations/001_broadcast_appointments.sql`](./database/migrations/001_broadcast_appointments.sql)
+after taking a backup. Startup checks that `appointment_recipients` and `provider_availability` exist;
+it never runs migrations automatically.
 
 `SEED_DEMO_DATA=true` fills an empty `Users` table with demo accounts (password `Password123!`):
 olivia@example.com (patient), ethan.williams@example.com (doctor), ava.thompson@example.com (nurse),
@@ -45,8 +51,10 @@ API_URL=http://localhost:8080/api/v1 npm run smoke    # terminal 2
 ```
 src/config/database.js   pg pool (UTC session), query() / exec() / transaction(), schema check
                          (SQL uses $1, $2 placeholders; lists use `= ANY($n::enum_type[])`)
-src/models/*.js          ALL SQL lives here: users, appointments, payments (+Balances), reports, validations (+Ratings), admins
+src/models/*.js          ALL SQL lives here: users, appointments, recipients/availability, payments, reports, validations
+src/services/*.js        appointment request matching/lifecycle and meeting provider adapter interface
 src/controllers/*.js     request handling + business rules, calling the model functions
+src/socket.js             authenticated Socket.IO rooms and provider presence
 src/views/index.js       JSON shapes the React app consumes
 ```
 
@@ -56,8 +64,9 @@ src/views/index.js       JSON shapes the React app consumes
 | Account | `Users` + one of `Patients` / `Doctors` / `Nurses` (+ `User_Live_Status`, `Balances` for providers) |
 | Roles | `Users.role` ENUM, exposed lowercase (`patient`, `doctor`, `nurse`, `admin`) |
 | Administrator | `Users` (role `ADMIN`) + `Admins` (level, active flag, CRUD permission flags) |
-| Booking | `Appointments` row; `service` / `visitType` = `Services.service_name` / `service_type` (`VIRTUAL`, `IN_PERSON`, `HOME`), created on first use |
-| Booking status | `Appointments.status`; API `rejected` = `IGNORED`; `expired` is set when `response_deadline` passes (timer + on reads) |
+| Appointment request | One `Appointments` row with `provider_id = NULL`, plus one `Appointment_Recipients` row for each eligible provider |
+| Appointment mode | `Services.service_type` (`VIRTUAL` or `HOME`); no duplicate appointment-mode column |
+| Booking status | `Appointments.status`; API `rejected` = `IGNORED`; `expired` is set when `response_deadline` passes (background timer and booking-list reads) |
 | Home-visit address | `Appointments.service_address` (defaults to `Patients.address`) |
 | Accept | status `ACCEPTED`, `accepted_at`, `Payments` row `PAID` with a `TXN-…` id, provider `Balances.pending_balance += amount` |
 | Complete | status `COMPLETED`, `completed_at`, `Service_Validations` `REQUESTED`, balance pending → available + `total_earnings` |
@@ -74,9 +83,40 @@ src/views/index.js       JSON shapes the React app consumes
 * **phone, city** — returned as `""`, ignored on save.
 * **Booking notes** — accepted, not stored.
 * **Doctor experience / "offers virtual"** — doctors are always virtual-capable, experience is `0`.
-* **Video-room link** — derived (HMAC of the appointment id), not stored.
+* **Video meeting** — the selected Zoom/Google Meet platform is stored. Until a platform API adapter is configured, the assigned doctor enters a real meeting URL; generated/fake URLs are never returned.
 * **License numbers** — required by `Doctors` / `Nurses`; if sign-up doesn't send one a placeholder `UNVERIFIED-XXXXXX` is stored and the professional can replace it in Settings.
 
 ### Tables not used by any endpoint yet
 `AI_Analyses`, `AI_Recommendations`, `Patient_Health_Profiles`, `AI_Plans`, `Plan_Progress`, `Prescriptions`,
 `Prescription_Items`, `Medicine_Reminders`, `Notifications` (the current UI has no screens for them).
+
+## Broadcast appointment workflow
+
+- Patients use `POST /appointments/requests` without a provider ID. Doctors can receive virtual or home requests; nurses receive home requests only.
+- Provider matching requires a recent online/available status, a matching specialty for doctors, a configured weekly schedule in the provider's timezone, and a clear appointment interval. Home requests additionally require a recent provider location within `APPOINTMENT_SERVICE_RADIUS_KM`.
+- The request, recipients, and persistent notification rows commit before Socket.IO sends `appointment:request:new`. Socket authentication uses the existing JWT via `handshake.auth.token`.
+- Providers accept with `POST /appointments/:id/accept`. A conditional database update assigns the first valid recipient, then updates payment/balance and all recipient states in the same transaction.
+- Providers configure their weekly schedule with `GET/PUT /providers/availability`, share location through `PUT /providers/location`, and toggle request availability with `PUT /providers/availability/status`.
+- Home-service map tiles use OpenStreetMap with attribution. Configure `VITE_GEOCODING_URL` to a geocoder that accepts `q` and returns `lat`, `lon`, and `display_name`; address search is intentionally unavailable until configured. Do not rely on unrestricted public geocoding in production.
+- Configure backend and frontend `APP_TIMEZONE` / `VITE_APP_TIMEZONE` consistently. Provider schedules carry their own IANA timezone.
+- Zoom/Google API credential variables are placeholders; no automatic meeting creation is active. The doctor-side meeting form accepts only HTTPS links from the platform selected by the patient.
+
+### Appointment API
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| POST | `/appointments/requests` | patient | Create one provider-less request and broadcast to eligible recipients |
+| GET | `/appointments`, `/appointments/:id` | patient, doctor, nurse | Scoped appointment list/details |
+| POST | `/appointments/:id/accept`, `/decline` | doctor, nurse | Accept atomically or decline only the caller's recipient row |
+| POST | `/appointments/:id/cancel` | patient | Cancel and apply existing refund rules when already accepted |
+| POST | `/appointments/:id/meeting` | assigned doctor | Save a real Zoom/Google Meet URL as a fallback |
+| GET/PUT | `/providers/availability` | doctor, nurse | Read/update weekly working intervals and modes |
+| PUT | `/providers/location` | doctor, nurse | Update private live location |
+| PUT | `/providers/availability/status` | doctor, nurse | Toggle online/available state |
+
+Use the isolated test database and credentials before running the appointment lifecycle smoke script. It writes appointments, payments, provider presence, and schedules.
+
+Run `npm run appointment:smoke` with `API_URL`, `APP_TIMEZONE`, `TEST_PATIENT_EMAIL`, `TEST_PATIENT_PASSWORD`,
+`TEST_DOCTOR_ONE_EMAIL`, `TEST_DOCTOR_ONE_PASSWORD`, `TEST_DOCTOR_TWO_EMAIL`, `TEST_DOCTOR_TWO_PASSWORD`, and
+`TEST_SPECIALTY` set for that isolated database. It tests recipient broadcasts, concurrent acceptance, assignment,
+and payment creation; it does not clean up the created appointment or payment records.

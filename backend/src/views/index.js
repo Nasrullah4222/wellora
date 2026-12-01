@@ -5,8 +5,8 @@
  *               exposed. Every response uses {"data": ...} on success and
  *               {"error": "message"} on failure.
  */
-import { dateLabel, initials, meetingUrlFor, timeLabel } from "../utils/helpers.js";
-import { BOOKING, VISIT } from "../models/constants.js";
+import { dateLabel, initials, timeLabel } from "../utils/helpers.js";
+import { BOOKING } from "../models/constants.js";
 
 export const ok = (res, data, status = 200) => res.status(status).json({ data });
 
@@ -62,9 +62,8 @@ export function professionalView(u) {
   };
 }
 
-/** Booking with human labels in the app time zone; the call link is only shown for live virtual visits. */
+/** Booking with human labels in the app time zone and only a persisted meeting link. */
 export function bookingView(b) {
-  const live = b.status === BOOKING.ACCEPTED || b.status === BOOKING.IN_PROGRESS;
   return {
     id: b.id,
     status: b.status,
@@ -77,11 +76,18 @@ export function bookingView(b) {
     feeCents: b.feeCents,
     isEmergency: b.isEmergency,
     ...(b.serviceAddress ? { serviceAddress: b.serviceAddress } : {}),
-    ...(b.visitType === VISIT.VIRTUAL && live ? { meetingUrl: meetingUrlFor(b.id) } : {}),
+    serviceLatitude: b.serviceLatitude,
+    serviceLongitude: b.serviceLongitude,
+    ...(b.distanceKm != null ? { distanceKm: b.distanceKm } : {}),
+    meetingPlatform: b.meetingPlatform,
+    meetingUrl: b.meetingUrl,
+    meetingStatus: b.meetingPlatform ? (b.meetingUrl ? "ready" : b.meetingStatus ?? "manual_required") : null,
+    requestedAt: b.requestedAt ? new Date(b.requestedAt).toISOString() : null,
+    responseDeadline: b.responseDeadline ? new Date(b.responseDeadline).toISOString() : null,
     patientConfirmed: b.patientConfirmed,
     validationStatus: b.validationStatus,
     patient: party(b.patient),
-    professional: party(b.professional),
+    professional: b.professional ? party(b.professional) : null,
   };
 }
 

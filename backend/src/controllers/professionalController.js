@@ -4,7 +4,8 @@
  *               free time slots for the booking modal.
  */
 import { DAY_SLOTS, isProfessional, ROLES } from "../models/constants.js";
-import { bookedTimes, expireStale } from "../models/appointments.js";
+import { bookedTimes } from "../models/appointments.js";
+import { sweepExpiredAppointments } from "../services/appointmentService.js";
 import { findUserById, listProfessionals } from "../models/users.js";
 import { ok, professionalView } from "../views/index.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -46,7 +47,7 @@ export const slots = asyncHandler(async (req, res) => {
   const day = startOfLocalDay(String(req.query.date ?? ""));
   if (!Number.isInteger(professionalId) || !day.isValid) throw new ApiError(400, "date must use the YYYY-MM-DD format");
 
-  await expireStale(); // expired requests free their slot
+  await sweepExpiredAppointments(req.app.get("io")); // expired requests free their slot
   const booked = await bookedTimes(professionalId, day.toJSDate(), day.plus({ days: 1 }).toJSDate());
   const taken = new Set(booked.map(hhmm));
 

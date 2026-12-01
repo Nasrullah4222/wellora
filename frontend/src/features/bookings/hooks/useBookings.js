@@ -20,7 +20,10 @@ export function useBookings(status) {
   async function changeStatus(id, next, successMessage) {
     setBusyId(id);
     try {
-      await bookingService.updateStatus(id, next);
+      if (next === "accepted") await bookingService.accept(id);
+      else if (next === "rejected") await bookingService.decline(id);
+      else if (next === "cancelled") await bookingService.cancel(id);
+      else await bookingService.updateStatus(id, next);
       notify(successMessage);
       await query.reload();
     } catch (e) {

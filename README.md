@@ -4,7 +4,7 @@ Working implementation of the Figma design.
 
 | Layer    | Stack |
 |----------|-------|
-| Frontend | React 19, TypeScript, Tailwind CSS v4, React Router, Axios |
+| Frontend | React 19, JavaScript / JSX, Tailwind CSS v4, React Router, Axios, Leaflet |
 | Backend  | Node.js, Express, pg / node-postgres (raw SQL, MVC) |
 | Database | PostgreSQL 16 |
 
@@ -41,18 +41,18 @@ npm run dev              # http://localhost:5173
 
 ## MVP features
 - Registration / login with JWT, three roles (patient, nurse, doctor), role-based routes and API permissions
-- Find doctors (search + specialty filter) and book nurses
-- 3-step booking modal with live slot availability (double-booking prevented with a row lock)
+- Patient-first appointment request flow: doctor virtual/home or nurse home service, without preselecting a provider
+- OpenStreetMap-powered home location selection, provider location sharing, weekly provider schedules, and configured geocoding
+- Socket.IO request broadcasts and live updates; the first eligible provider to accept wins through a conditional PostgreSQL update
 - Booking lifecycle: pending → accepted / rejected → completed; patients can cancel
 - Patient confirmation + 1–5 star review after completion (updates professional rating)
-- Virtual visits get a unique video-room link (Jitsi) shown as "Join call" once accepted
+- Virtual visits store Zoom/Google Meet preference and show a real assigned-doctor meeting link when ready (manual link fallback until API adapters are configured)
 - Medical reports: professional upload (PDF/PNG/JPEG, content-sniffed, 10 MB), secure download
 - Payments / earnings ledger (PAID payment + provider balance when a booking is accepted, REFUNDED on cancellation)
 - Role-specific dashboards, patient list, profile settings
 
 ## Not in the MVP (next steps)
-AI health insights, in-app video, real payment gateway (Stripe), map/distance search,
-notifications, email verification & password reset, professional-managed working hours.
+AI health insights, in-app video, real payment gateway (Stripe), email verification & password reset.
 
 ## Project structure
 ```
@@ -100,3 +100,13 @@ frontend/
 | GET | /patients | doctor, nurse | my patients |
 
 Set `APP_TIMEZONE` (e.g. `Asia/Dhaka`) so slot times match your local time.
+
+### Existing Supabase databases
+
+Do not run `backend/database/schema.sql` against a deployed database. Inspect the live schema, take a backup, and manually apply [`backend/database/migrations/001_broadcast_appointments.sql`](./backend/database/migrations/README.md) using the Supabase SQL Editor. The API does not apply schema changes on startup.
+
+Set `APPOINTMENT_SERVICE_RADIUS_KM`, `PROVIDER_LOCATION_MAX_AGE_MINUTES`, `APP_TIMEZONE`, and `VITE_APP_TIMEZONE` for your deployment. Address search requires `VITE_GEOCODING_URL` pointing to an appropriately rate-limited geocoding provider; OpenStreetMap tile attribution is included in the map.
+
+Zoom/Google API environment variables are placeholders only. Until a platform adapter and credentials are configured, assigned doctors add a real, platform-matching HTTPS meeting URL from the appointment screen. No fake meeting link is generated.
+
+Use a dedicated test database before running `backend/scripts/appointment-smoke.js`; it creates test appointment/payment rows and changes provider presence/schedules.

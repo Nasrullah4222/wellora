@@ -41,6 +41,20 @@
     @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink
            placeholder:text-muted focus:border-brand;
   }
+
+  .wellora-map-marker {
+    background: transparent;
+    border: 0;
+  }
+  .wellora-map-marker span {
+    display: block;
+    width: 18px;
+    height: 18px;
+    border: 3px solid white;
+    border-radius: 9999px;
+    background: #397d78;
+    box-shadow: 0 1px 5px rgb(22 63 70 / 45%);
+  }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm
            font-semibold text-white transition hover:bg-brand-dark disabled:opacity-60;

@@ -4,11 +4,52 @@
  *               for professionals, professional for patients) and only the
  *               actions the current role is allowed to take on each status.
  */
+import { useEffect, useState } from "react";
 import { Avatar } from "@/shared/components/Avatar";
 import { Icon } from "@/shared/components/Icon";
 import { StatusBadge } from "@/shared/components/StatusBadge";
 import { visitLabel } from "@/shared/lib/format";
-export function BookingTable({ bookings, role, busyId, onStatus, onReview }) {
+import { AppointmentMap } from "@/features/appointments/components/AppointmentMap";
+import { appointmentService } from "@/features/appointments/services/appointmentService";
+import { useToast } from "@/shared/components/Toast";
+import { getErrorMessage } from "@/shared/lib/api";
+
+function RequestCountdown({ deadline }) {
+  const [remaining, setRemaining] = useState(() => Math.max(0, new Date(deadline).getTime() - Date.now()));
+  useEffect(() => {
+    const timer = setInterval(() => setRemaining(Math.max(0, new Date(deadline).getTime() - Date.now())), 1000);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  const seconds = Math.floor(remaining / 1000);
+  return <span className="text-xs text-muted">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>;
+}
+
+function MeetingLinkEditor({ booking, onRefresh }) {
+  const [meetingLink, setMeetingLink] = useState("");
+  const [saving, setSaving] = useState(false);
+  const { notify } = useToast();
+  async function save() {
+    setSaving(true);
+    try {
+      await appointmentService.setMeeting(booking.id, meetingLink);
+      notify("Meeting link saved.");
+      setMeetingLink("");
+      await onRefresh();
+    } catch (error) {
+      notify(getErrorMessage(error), "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap gap-2">
+      <input className="input min-w-56 flex-1" type="url" value={meetingLink} onChange={(event) => setMeetingLink(event.target.value)} placeholder="Real Zoom or Google Meet URL" />
+      <button className="btn-outline" disabled={!meetingLink || saving} onClick={save}>{saving ? "Saving..." : "Add meeting link"}</button>
+    </div>
+  );
+}
+
+export function BookingTable({ bookings, role, busyId, onStatus, onReview, onRefresh }) {
   const isPro = role !== "patient";
   return (
     <ul className="divide-y divide-line">
@@ -18,9 +59,9 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview }) {
         return (
           <li key={b.id} className="flex flex-wrap items-center gap-4 p-4 sm:px-6">
             <div className="flex min-w-56 flex-1 items-center gap-3">
-              <Avatar initials={other.initials} id={other.id} />
+              <Avatar initials={other?.initials ?? "?"} id={other?.id ?? 0} />
               <div className="min-w-0">
-                <strong className="block truncate text-sm text-navy">{other.fullName}</strong>
+                <strong className="block truncate text-sm text-navy">{other?.fullName ?? "Searching for a provider"}</strong>
                 <span className="block truncate text-xs text-muted">{b.service}</span>
               </div>
             </div>
@@ -40,6 +81,11 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview }) {
                   <Icon name="video" size={16} /> Join call
                 </a>
               )}
+              {role === "doctor" && b.status === "accepted" && b.visitType === "virtual" && !b.meetingUrl && (
+                <MeetingLinkEditor booking={b} onRefresh={onRefresh} />
+              )}
+              {isPro && b.distanceKm != null && <span className="text-xs text-muted">{b.distanceKm} km away</span>}
+              {isPro && b.status === "pending" && b.responseDeadline && <RequestCountdown deadline={b.responseDeadline} />}
               {isPro && b.status === "pending" && (
                 <>
                   <button
@@ -49,8 +95,8 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview }) {
                   >
                     Accept
                   </button>
-                  <button className="btn-danger" disabled={busy} onClick={() => onStatus(b.id, "rejected", "Booking rejected")}>
-                    Reject
+                  <button className="btn-danger" disabled={busy} onClick={() => onStatus(b.id, "rejected", "Request declined")}>
+                    Decline
                   </button>
                 </>
               )}
@@ -81,6 +127,17 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview }) {
                 <span className="text-xs font-semibold text-green">Service confirmed</span>
               )}
             </div>
+            {isPro && b.visitType === "home" && b.serviceLatitude != null && b.serviceLongitude != null && (
+              <div className="w-full space-y-2 sm:pl-14">
+                <p className="text-sm text-muted">{b.serviceAddress}</p>
+                <AppointmentMap
+                  readOnly
+                  location={{ latitude: b.serviceLatitude, longitude: b.serviceLongitude }}
+                  onLocationChange={() => {}}
+                  address={b.serviceAddress}
+                />
+              </div>
+            )}
           </li>
         );
       })}

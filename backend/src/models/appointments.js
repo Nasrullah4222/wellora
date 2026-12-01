@@ -13,9 +13,11 @@
 import { query, exec } from "../config/database.js";
 import { ACTIVE_DB_STATUSES, CARE_DB_STATUSES, ROLES, fromDbRole, fromDbStatus, fromDbVisit } from "./constants.js";
 import { feeCentsForRole, toCents } from "../utils/pricing.js";
+import { haversineKm } from "./appointmentRequests.js";
 
 const BOOKING_SELECT = `
   SELECT a.appointment_id, a.patient_id, a.provider_id, a.status, a.is_emergency, a.service_address,
+         a.service_latitude, a.service_longitude, a.meeting_platform, a.meeting_link,
          a.requested_at, a.response_deadline, a.accepted_at, a.scheduled_at, a.completed_at,
          s.service_name, s.service_type,
          pu.user_name AS patient_name, pu.role AS patient_role,
@@ -26,7 +28,7 @@ const BOOKING_SELECT = `
     FROM Appointments a
     JOIN Services s ON s.service_id = a.service_id
     JOIN Users pu ON pu.user_id = a.patient_id
-    JOIN Users pr ON pr.user_id = a.provider_id
+    LEFT JOIN Users pr ON pr.user_id = a.provider_id
     LEFT JOIN Doctors d ON d.user_id = pr.user_id
     LEFT JOIN Nurses n ON n.user_id = pr.user_id
     LEFT JOIN Payments pay ON pay.payment_id =
@@ -35,7 +37,7 @@ const BOOKING_SELECT = `
 
 function mapBooking(r) {
   if (!r) return null;
-  const providerRole = fromDbRole(r.provider_role);
+  const providerRole = r.provider_role ? fromDbRole(r.provider_role) : null;
   return {
     id: r.appointment_id,
     status: fromDbStatus(r.status),
@@ -43,18 +45,31 @@ function mapBooking(r) {
     service: r.service_name,
     notes: "",
     scheduledAt: r.scheduled_at,
-    feeCents: r.paid_amount != null ? toCents(r.paid_amount) : feeCentsForRole(providerRole),
+    feeCents: r.paid_amount != null ? toCents(r.paid_amount) : providerRole ? feeCentsForRole(providerRole) : 0,
     isEmergency: Boolean(r.is_emergency),
     serviceAddress: r.service_address ?? "",
+    serviceLatitude: r.service_latitude == null ? null : Number(r.service_latitude),
+    serviceLongitude: r.service_longitude == null ? null : Number(r.service_longitude),
+    meetingPlatform: r.meeting_platform ?? null,
+    meetingUrl: r.meeting_link ?? null,
+    requestedAt: r.requested_at,
+    responseDeadline: r.response_deadline,
     patientConfirmed: r.validation_status === "ACCEPTED",
     validationStatus: r.validation_status ? r.validation_status.toLowerCase() : null,
     patient: { id: r.patient_id, fullName: r.patient_name, role: fromDbRole(r.patient_role) },
-    professional: { id: r.provider_id, fullName: r.provider_name, role: providerRole, specialty: r.provider_specialty ?? "" },
+    professional: r.provider_id
+      ? { id: r.provider_id, fullName: r.provider_name, role: providerRole, specialty: r.provider_specialty ?? "" }
+      : null,
   };
 }
 
 /** Which Appointments column identifies the caller: providers see rows addressed to them. */
 export const sideColumn = (role) => (role === ROLES.PATIENT ? "a.patient_id" : "a.provider_id");
+
+const sideCondition = (role) =>
+  role === ROLES.PATIENT
+    ? "a.patient_id = $1"
+    : "(a.provider_id = $1 OR EXISTS (SELECT 1 FROM appointment_recipients ar WHERE ar.appointment_id = a.appointment_id AND ar.provider_id = $1 AND a.provider_id IS NULL))";
 
 export async function findBookingById(id, db) {
   const rows = await query(`${BOOKING_SELECT} WHERE a.appointment_id = $1 LIMIT 1`, [id], db);
@@ -63,19 +78,39 @@ export async function findBookingById(id, db) {
 
 export async function listBookings(role, userId, dbStatus) {
   const params = [userId];
-  let sql = `${BOOKING_SELECT} WHERE ${sideColumn(role)} = $1`;
+  let sql = `${BOOKING_SELECT} WHERE ${sideCondition(role)}`;
   if (dbStatus) {
     params.push(dbStatus);
     sql += ` AND a.status = $${params.length}`;
   }
   const rows = await query(`${sql} ORDER BY a.scheduled_at DESC NULLS LAST, a.appointment_id DESC`, params);
-  return rows.map(mapBooking);
+  const bookings = rows.map(mapBooking);
+  if (role !== ROLES.PATIENT) {
+    const location = await query(
+      "SELECT latitude, longitude FROM user_live_status WHERE user_id = $1",
+      [userId],
+    );
+    if (location[0]?.latitude != null && location[0]?.longitude != null) {
+      for (let index = 0; index < bookings.length; index += 1) {
+        const booking = bookings[index];
+        if (booking.status === "pending" && booking.visitType === "home" && booking.serviceLatitude != null) {
+          booking.distanceKm = Number(haversineKm(
+            Number(location[0].latitude),
+            Number(location[0].longitude),
+            booking.serviceLatitude,
+            booking.serviceLongitude,
+          ).toFixed(1));
+        }
+      }
+    }
+  }
+  return bookings;
 }
 
 export async function listUpcoming(role, userId, now, limit = 5) {
   const rows = await query(
     `${BOOKING_SELECT}
-      WHERE ${sideColumn(role)} = $1 AND a.status = ANY($2::appointment_status[]) AND a.scheduled_at >= $3
+      WHERE ${sideCondition(role)} AND a.status = ANY($2::appointment_status[]) AND a.scheduled_at >= $3
       ORDER BY a.scheduled_at ASC LIMIT $4`,
     [userId, ACTIVE_DB_STATUSES, now, limit],
   );
@@ -84,7 +119,7 @@ export async function listUpcoming(role, userId, now, limit = 5) {
 
 /** COUNT(*) of the caller's appointments, optionally filtered by status list and a time window. */
 export async function countBookings(role, userId, { statuses, from, to } = {}) {
-  const where = [`${sideColumn(role)} = $1`];
+  const where = [sideCondition(role)];
   const params = [userId];
   if (statuses) {
     params.push(statuses);

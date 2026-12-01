@@ -34,10 +34,3 @@ export const hhmm = (d) => DateTime.fromJSDate(new Date(d)).setZone(env.timezone
 
 /** Escapes % _ \ so user text can be used safely inside LIKE '%...%'. */
 export const likeEscape = (text) => String(text).replace(/[\\%_]/g, "\\$&");
-
-/**
- * Video-room URL for virtual visits. The schema has no meeting_url column, so the room name
- * is derived (HMAC of the appointment id with the server secret): stable, unguessable, not stored.
- */
-export const meetingUrlFor = (appointmentId) =>
-  `https://meet.jit.si/wellora-${crypto.createHmac("sha256", env.jwtSecret).update(`appointment:${appointmentId}`).digest("hex").slice(0, 20)}`;
