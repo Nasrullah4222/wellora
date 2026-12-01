@@ -92,4 +92,14 @@ export async function assertSchema() {
   const have = new Set(rows.map((r) => r.name));
   const missing = required.filter((t) => !have.has(t.toLowerCase()));
   if (missing.length) throw new Error(`database is missing required tables: ${missing.map((t) => t.toLowerCase()).join(", ")}`);
+
+  const columns = await query(
+    `SELECT 1
+       FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = 'services'
+        AND column_name = 'duration_minutes'
+      LIMIT 1`,
+  );
+  if (!columns.length) throw new Error("database is missing required columns: services.duration_minutes");
 }

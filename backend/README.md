@@ -9,7 +9,7 @@ npm run db:schema               # psql -f database/schema.sql (only if your data
 npm install
 npm run dev                     # http://localhost:8080/api/v1/health
 ```
-The API **never creates or alters tables**. On start it checks that the tables it needs exist
+The API **never creates or alters tables**. On start it checks that the tables and columns it needs exist
 (PostgreSQL folds unquoted names to lower case, so `Users` in the SQL is the table `users`)
 and exits with a clear message otherwise. `database/schema.sql` is the PostgreSQL version of the
 DBML diagram, including `admins`, broadcast appointment recipients, and recurring provider availability.
@@ -20,8 +20,9 @@ and set `DB_SSL_CA` to its PEM contents. Certificate verification remains enable
 
 For an existing Supabase database, do not run the schema creation script. Review and manually apply
 [`database/migrations/001_broadcast_appointments.sql`](./database/migrations/001_broadcast_appointments.sql)
-after taking a backup. Startup checks that `appointment_recipients` and `provider_availability` exist;
-it never runs migrations automatically.
+and then [`database/migrations/002_service_duration.sql`](./database/migrations/002_service_duration.sql)
+after taking a backup. Startup checks that `appointment_recipients`, `provider_availability`, and
+`services.duration_minutes` exist; it never runs migrations automatically.
 
 `SEED_DEMO_DATA=true` fills an empty `Users` table with demo accounts (password `Password123!`):
 olivia@example.com (patient), ethan.williams@example.com (doctor), ava.thompson@example.com (nurse),

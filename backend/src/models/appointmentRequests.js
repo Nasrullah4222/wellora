@@ -314,7 +314,7 @@ export async function providerStatus(conn, providerId) {
        FROM users u
        JOIN user_live_status ls ON ls.user_id = u.user_id
       WHERE u.user_id = $1
-      FOR UPDATE OF u, ls`,
+       FOR UPDATE OF ls`,
     [providerId],
     conn,
   );
