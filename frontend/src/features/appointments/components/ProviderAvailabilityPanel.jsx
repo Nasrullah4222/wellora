@@ -49,36 +49,61 @@ export function ProviderAvailabilityPanel() {
     return () => { active = false; };
   }, [notify]);
 
-  async function toggleAvailability() {
+  async function saveCurrentLocation({ notifySuccess = true, notifyError = true } = {}) {
+    if (!navigator.geolocation) {
+      if (notifyError) notify("This browser does not support location sharing.", "error");
+      return false;
+    }
+    setLocationBusy(true);
     try {
-      const next = !available;
+      const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          () => reject(new Error("Location permission was denied or unavailable.")),
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
+        );
+      });
+      await appointmentService.updateLocation({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+      if (notifySuccess) notify("Your location was updated.");
+      return true;
+    } catch (error) {
+      if (notifyError) notify(getErrorMessage(error), "error");
+      return false;
+    } finally {
+      setLocationBusy(false);
+    }
+  }
+
+  async function toggleAvailability() {
+    const next = !available;
+    let locationSaved = false;
+    try {
+      if (next) {
+        locationSaved = await saveCurrentLocation({ notifySuccess: false, notifyError: false });
+        if (!locationSaved && user?.role === "nurse") {
+          notify("Share your current location before enabling home-service requests.", "error");
+          return;
+        }
+      }
       await appointmentService.updateStatus({ isOnline: true, isAvailable: next });
       setAvailable(next);
-      notify(next ? "You are available for appointment requests." : "You will not receive new requests.");
+      if (!next) {
+        notify("You will not receive new requests.");
+      } else if (user?.role === "doctor" && !locationSaved) {
+        notify("You are available for virtual requests. Share your location to receive home-service requests.");
+      } else {
+        notify("You are available for appointment requests.");
+      }
     } catch (error) {
       notify(getErrorMessage(error), "error");
     }
   }
 
   function shareLocation() {
-    if (!navigator.geolocation) {
-      notify("This browser does not support location sharing.", "error");
-      return;
-    }
-    setLocationBusy(true);
-    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      try {
-        await appointmentService.updateLocation({ latitude: coords.latitude, longitude: coords.longitude });
-        notify("Your location was updated.");
-      } catch (error) {
-        notify(getErrorMessage(error), "error");
-      } finally {
-        setLocationBusy(false);
-      }
-    }, () => {
-      setLocationBusy(false);
-      notify("Location permission was denied or unavailable.", "error");
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    void saveCurrentLocation();
   }
 
   function changeDay(dayOfWeek, field, value) {
@@ -108,13 +133,13 @@ export function ProviderAvailabilityPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold">Availability & location</h2>
-          <p className="mt-1 text-sm text-muted">Signing in alone does not opt you in. Turn on availability to receive requests; home visits also require a recent shared location. Saved schedules further restrict request times.</p>
+          <p className="mt-1 text-sm text-muted">Signing in alone does not opt you in. Turn on availability to receive requests; home visits also require a recent shared location. Doctors only receive services matching their specialty. Saved schedules further restrict request times.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-outline" onClick={shareLocation} disabled={locationBusy}>
             {locationBusy ? "Updating..." : "Share current location"}
           </button>
-          <button className={available ? "btn-danger" : "btn-primary"} onClick={toggleAvailability}>
+          <button className={available ? "btn-danger" : "btn-primary"} onClick={toggleAvailability} disabled={locationBusy}>
             {available ? "Stop receiving requests" : "Available for requests"}
           </button>
         </div>
