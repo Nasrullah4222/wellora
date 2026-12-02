@@ -94,7 +94,7 @@ src/views/index.js       JSON shapes the React app consumes
 ## Broadcast appointment workflow
 
 - Patients use `POST /appointments/requests` without a provider ID. Doctors can receive virtual or home requests; nurses receive home requests only.
-- Provider matching requires a recent online/available status, a matching specialty for doctors, a configured weekly schedule in the provider's timezone, and a clear appointment interval. Home requests additionally require a recent provider location within `APPOINTMENT_SERVICE_RADIUS_KM`.
+- Provider matching requires a recent online/available status, a matching specialty for doctors, and a clear appointment interval. A saved weekly schedule in the provider's timezone further restricts matching when present. Home requests additionally require a recent provider location within `APPOINTMENT_SERVICE_RADIUS_KM`.
 - The request, recipients, and persistent notification rows commit before Socket.IO sends `appointment:request:new`. Socket authentication uses the existing JWT via `handshake.auth.token`.
 - Providers accept with `POST /appointments/:id/accept`. A conditional database update assigns the first valid recipient, then updates payment/balance and all recipient states in the same transaction.
 - Providers configure their weekly schedule with `GET/PUT /providers/availability`, share location through `PUT /providers/location`, and toggle request availability with `PUT /providers/availability/status`.

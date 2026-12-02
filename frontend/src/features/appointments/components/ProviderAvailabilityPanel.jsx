@@ -108,7 +108,7 @@ export function ProviderAvailabilityPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold">Availability & location</h2>
-          <p className="mt-1 text-sm text-muted">Home requests match online, available providers with a recent shared location. Saved schedules restrict when you receive requests.</p>
+          <p className="mt-1 text-sm text-muted">Signing in alone does not opt you in. Turn on availability to receive requests; home visits also require a recent shared location. Saved schedules further restrict request times.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-outline" onClick={shareLocation} disabled={locationBusy}>
