@@ -4,7 +4,7 @@
  *               "My Assignments" (nurse). Status tabs filter the list; actions
  *               follow the booking lifecycle for the signed-in role.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, PageHeader, Spinner } from "@/shared/components/Feedback";
 import { useAuth } from "@/features/auth/hooks/AuthContext";
@@ -12,7 +12,6 @@ import { BookingTable } from "../components/BookingTable";
 import { ReviewModal } from "../components/ReviewModal";
 import { useBookings } from "../hooks/useBookings";
 import { ProviderAvailabilityPanel } from "@/features/appointments/components/ProviderAvailabilityPanel";
-import { useAppointmentSocket } from "@/features/appointments/hooks/useAppointmentSocket";
 import { useToast } from "@/shared/components/Toast";
 const tabs = [
   { label: "All" },
@@ -37,7 +36,13 @@ export default function AppointmentsPage() {
       notify(payload?.message ?? "This appointment has already been accepted by another provider.", "error");
     }
   }, [notify, reload]);
-  useAppointmentSocket(onSocketEvent);
+  useEffect(() => {
+    function handleSocketEvent(event) {
+      onSocketEvent(event.detail?.event, event.detail?.payload);
+    }
+    window.addEventListener("wellora:appointment-socket", handleSocketEvent);
+    return () => window.removeEventListener("wellora:appointment-socket", handleSocketEvent);
+  }, [onSocketEvent]);
   if (!user) return null;
   const title = user.role === "nurse" ? "My Assignments" : user.role === "doctor" ? "Appointments" : "My Appointments";
   return (

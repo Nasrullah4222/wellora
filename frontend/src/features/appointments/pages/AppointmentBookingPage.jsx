@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppointmentMap } from "../components/AppointmentMap";
-import { useAppointmentSocket } from "../hooks/useAppointmentSocket";
 import { appointmentService } from "../services/appointmentService";
 import { getErrorMessage } from "@/shared/lib/api";
 import { PageHeader } from "@/shared/components/Feedback";
@@ -61,7 +60,13 @@ export default function AppointmentBookingPage() {
       }
     }
   }, [appointment?.id]);
-  useAppointmentSocket(handleSocketEvent);
+  useEffect(() => {
+    function handleSocketMessage(event) {
+      handleSocketEvent(event.detail?.event, event.detail?.payload);
+    }
+    window.addEventListener("wellora:appointment-socket", handleSocketMessage);
+    return () => window.removeEventListener("wellora:appointment-socket", handleSocketMessage);
+  }, [handleSocketEvent]);
 
   useEffect(() => {
     if (!appointment?.id || !["pending", "accepted"].includes(appointment.status)) return undefined;

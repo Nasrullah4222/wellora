@@ -10,6 +10,7 @@ import { Avatar } from "@/shared/components/Avatar";
 import { BrandLogo } from "@/shared/components/BrandLogo";
 import { Icon } from "@/shared/components/Icon";
 import { useAuth } from "@/features/auth/hooks/AuthContext";
+import { AppointmentSocketBridge } from "@/features/appointments/components/AppointmentSocketBridge";
 import { navigation } from "./navigation";
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -24,6 +25,7 @@ export default function AppLayout() {
         : user.specialty || (user.role === "doctor" ? "Doctor" : "Nurse");
   return (
     <div className="min-h-screen">
+      {["patient", "doctor", "nurse"].includes(user.role) && <AppointmentSocketBridge />}
       {open && <button className="fixed inset-0 z-30 bg-navy/40 lg:hidden" aria-label="Close navigation" onClick={() => setOpen(false)} />}
 
       <aside
