@@ -22,6 +22,15 @@ import { nowLocal, parseLocal } from "../utils/helpers.js";
 
 const coordinate = (min, max) => z.number().finite().min(min).max(max);
 
+const validTimezone = (timezone) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const requestSchema = z
   .object({
     providerType: z.enum([ROLES.DOCTOR, ROLES.NURSE]),
@@ -29,6 +38,7 @@ export const requestSchema = z
     service: z.string().trim().min(2).max(100),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     time: z.string().regex(/^\d{2}:\d{2}$/),
+    timezone: z.string().min(1).max(64).default(env.timezone).refine(validTimezone, "Invalid timezone."),
     meetingPlatform: z.enum(["zoom", "google_meet"]).optional(),
     serviceAddress: z.string().trim().min(5).max(255).optional(),
     serviceLatitude: coordinate(-90, 90).optional(),
@@ -52,15 +62,6 @@ export const requestSchema = z
       }
     }
   });
-
-const validTimezone = (timezone) => {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const availabilityEntry = z.object({
   dayOfWeek: z.number().int().min(1).max(7),
@@ -110,7 +111,7 @@ export const meetingSchema = z.object({
 });
 
 function scheduledAtFromBody(body) {
-  const parsed = parseLocal(body.date, body.time);
+  const parsed = parseLocal(body.date, body.time, body.timezone);
   if (!parsed.isValid || parsed <= nowLocal()) {
     throw new ApiError(400, "Choose a valid appointment date and time in the future.");
   }

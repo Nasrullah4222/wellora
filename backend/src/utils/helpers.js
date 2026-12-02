@@ -22,9 +22,9 @@ export function initials(fullName = "") {
 
 export const nowLocal = () => DateTime.now().setZone(env.timezone);
 
-/** Parses "YYYY-MM-DD HH:mm" in the application time zone. */
-export const parseLocal = (date, time) =>
-  DateTime.fromFormat(`${date} ${time}`, "yyyy-MM-dd HH:mm", { zone: env.timezone });
+/** Parses "YYYY-MM-DD HH:mm" in the supplied time zone or the application time zone. */
+export const parseLocal = (date, time, timezone = env.timezone) =>
+  DateTime.fromFormat(`${date} ${time}`, "yyyy-MM-dd HH:mm", { zone: timezone });
 
 export const startOfLocalDay = (date) => DateTime.fromFormat(date, "yyyy-MM-dd", { zone: env.timezone }).startOf("day");
 

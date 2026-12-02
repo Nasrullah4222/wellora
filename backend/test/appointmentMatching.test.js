@@ -7,6 +7,7 @@ import {
   isWithinServiceRadius,
 } from "../src/models/appointmentRequests.js";
 import { createMeetingForAppointment } from "../src/services/meetingProvider.js";
+import { parseLocal } from "../src/utils/helpers.js";
 
 test("home appointment requires an address and valid coordinates", () => {
   const result = requestSchema.safeParse({
@@ -31,6 +32,11 @@ test("virtual doctor request requires a selected meeting platform", () => {
     time: "10:00",
   });
   assert.equal(result.success, false);
+});
+
+test("appointment local times are interpreted in the submitted timezone", () => {
+  const scheduledAt = parseLocal("2026-12-03", "11:30", "Asia/Dhaka");
+  assert.equal(scheduledAt.toISO(), "2026-12-03T11:30:00.000+06:00");
 });
 
 test("nurses cannot submit a virtual appointment request", () => {

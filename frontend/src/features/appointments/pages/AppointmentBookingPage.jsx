@@ -9,6 +9,7 @@ import { useToast } from "@/shared/components/Toast";
 const doctorServices = ["General Physician", "Cardiologist", "Dermatologist", "Neurologist", "Pediatrician"];
 const nurseServices = ["Wound care", "Medication support", "Post-operative assistance", "Health assessment"];
 const platformLabels = { zoom: "Zoom", google_meet: "Google Meet" };
+const timezone = import.meta.env.VITE_APP_TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
 const today = () => {
   const date = new Date();
   const offset = date.getTimezoneOffset() * 60_000;
@@ -111,6 +112,7 @@ export default function AppointmentBookingPage() {
         service,
         date,
         time,
+        timezone,
         ...(selectedMode === "virtual" ? { meetingPlatform } : {}),
         ...(selectedMode === "home" ? {
           serviceAddress: address.trim(),
@@ -185,7 +187,7 @@ export default function AppointmentBookingPage() {
             <label className="field-label">
               Preferred time
               <input className="input" type="time" step="900" value={time} onChange={(event) => setTime(event.target.value)} />
-              <span className="text-xs text-muted">Times are interpreted in the clinic timezone configured by Wellora.</span>
+              <span className="text-xs text-muted">Times are interpreted in {timezone}.</span>
             </label>
           </div>
 
