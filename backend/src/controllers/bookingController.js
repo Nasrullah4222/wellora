@@ -2,7 +2,7 @@
  * @feature: Booking Controller
  * @description: Appointment lifecycle on the Appointments table:
  *   patient requests (PENDING, with a response_deadline)
- *     -> provider accepts (ACCEPTED + PAID payment + provider pending_balance)
+ *     -> provider accepts (ACCEPTED + PENDING payment)
  *        or rejects (IGNORED)  or the deadline passes (EXPIRED)
  *     -> provider optionally starts (IN_PROGRESS) and completes (COMPLETED;
  *        a Service_Validations row is REQUESTED, balance moves pending -> available)
@@ -16,7 +16,14 @@ import { BOOKING, ROLES, canTransition, fromDbStatus, isProfessional, toDbStatus
 import {
   findBookingById, listBookings, lockAppointment, lockProvider, setStatus,
 } from "../models/appointments.js";
-import { balanceOnAccept, balanceOnComplete, balanceOnRefund, createPaidPayment, lockPaidAmountCents, refundPayment } from "../models/payments.js";
+import {
+  balanceOnComplete,
+  balanceOnRefund,
+  createPendingPayment,
+  failPendingPayment,
+  lockPaidAmountCents,
+  refundPayment,
+} from "../models/payments.js";
 import { insertRating, lockValidationStatus, requestValidation, respondToValidation } from "../models/validations.js";
 import { bookingView, ok } from "../views/index.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -79,8 +86,7 @@ export const updateStatus = asyncHandler(async (req, res) => {
 
     if (next === BOOKING.ACCEPTED) {
       const pro = await findFee(conn, row.provider_id);
-      await createPaidPayment(conn, { appointmentId: row.appointment_id, amountCents: pro });
-      await balanceOnAccept(conn, row.provider_id, pro);
+      await createPendingPayment(conn, { appointmentId: row.appointment_id, amountCents: pro });
     } else if (next === BOOKING.COMPLETED) {
       await requestValidation(conn, row.appointment_id);
       const paid = await lockPaidAmountCents(conn, row.appointment_id);
@@ -91,6 +97,7 @@ export const updateStatus = asyncHandler(async (req, res) => {
         await refundPayment(conn, row.appointment_id);
         await balanceOnRefund(conn, row.provider_id, paid);
       }
+      await failPendingPayment(conn, row.appointment_id);
     }
   });
   return ok(res, bookingView(await findBookingById(Number(req.params.id))));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { requestSchema, availabilitySchema } from "../src/controllers/appointmentController.js";
+import { requestSchema, availabilitySchema, meetingSchema } from "../src/controllers/appointmentController.js";
 import {
   haversineKm,
   isScheduleEligible,
@@ -69,6 +69,12 @@ test("providers without saved schedules can receive requests, while saved schedu
   assert.equal(isScheduleEligible(false, false), true);
   assert.equal(isScheduleEligible(true, false), false);
   assert.equal(isScheduleEligible(true, true), true);
+});
+
+test("meeting links must be secure and use a supported meeting host", () => {
+  assert.equal(meetingSchema.safeParse({ meetingLink: "https://meet.google.com/abc-defg-hij" }).success, true);
+  assert.equal(meetingSchema.safeParse({ meetingLink: "http://meet.google.com/abc-defg-hij" }).success, false);
+  assert.equal(meetingSchema.safeParse({ meetingLink: "https://example.com/meeting" }).success, false);
 });
 
 test("meeting integration reports manual setup without inventing a URL", async () => {

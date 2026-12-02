@@ -2,9 +2,9 @@ import { transaction } from "../config/database.js";
 import { env } from "../config/env.js";
 import { ROLES, fromDbRole, fromDbVisit, toDbVisit } from "../models/constants.js";
 import {
-  balanceOnAccept,
   balanceOnRefund,
-  createPaidPayment,
+  createPendingPayment,
+  failPendingPayment,
   lockPaidAmountCents,
   refundPayment,
 } from "../models/payments.js";
@@ -34,7 +34,6 @@ import {
   replaceProviderAvailability,
   setProviderOnline,
   setAppointmentStatus,
-  setMeetingLink,
   updateProviderAvailabilityStatus,
   updateProviderLocation,
   updateRecipientDecision,
@@ -185,8 +184,7 @@ export async function acceptAppointmentRequest({ appointmentId, providerId, prov
     const paidAmount = await lockPaidAmountCents(conn, appointmentId);
     if (paidAmount == null) {
       const fee = feeCentsForRole(providerRole);
-      await createPaidPayment(conn, { appointmentId, amountCents: fee });
-      await balanceOnAccept(conn, providerId, fee);
+      await createPendingPayment(conn, { appointmentId, amountCents: fee });
     }
     await createAppointmentNotification(conn, {
       userId: appointment.patient_id,
@@ -309,6 +307,7 @@ export async function cancelAppointmentRequest({ appointmentId, patientId, io })
         await refundPayment(conn, appointmentId);
         await balanceOnRefund(conn, appointment.provider_id, paidAmount);
       }
+      await failPendingPayment(conn, appointmentId);
     }
     await setAppointmentStatus(conn, appointmentId, "CANCELLED");
     await expireRecipients(conn, appointmentId);
@@ -348,7 +347,6 @@ export async function addMeetingLink({ appointmentId, providerId, meetingLink, i
         (!isZoom && !(url.hostname === "meet.google.com" || url.hostname.endsWith(".meet.google.com")))) {
       throw new ApiError(400, "The meeting link must match the platform selected by the patient.");
     }
-    await setMeetingLink(conn, appointmentId, meetingLink);
     await createAppointmentNotification(conn, {
       userId: appointment.patient_id,
       appointmentId,
@@ -359,9 +357,11 @@ export async function addMeetingLink({ appointmentId, providerId, meetingLink, i
     return appointment.patient_id;
   });
   const booking = await findBookingById(appointmentId);
-  io?.to(userRoom(patientId)).emit("appointment:meeting:ready", booking);
-  io?.to(userRoom(providerId)).emit("appointment:meeting:ready", booking);
-  return booking;
+  if (!booking) throw new ApiError(404, "Appointment not found.");
+  const bookingWithMeetingLink = { ...booking, meetingUrl: meetingLink, meetingStatus: "ready" };
+  io?.to(userRoom(patientId)).emit("appointment:meeting:ready", bookingWithMeetingLink);
+  io?.to(userRoom(providerId)).emit("appointment:meeting:ready", bookingWithMeetingLink);
+  return bookingWithMeetingLink;
 }
 
 export async function getAvailability(providerId) {

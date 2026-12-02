@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppointmentMap } from "../components/AppointmentMap";
+import { getTemporaryMeetingLink } from "../services/temporaryMeetingLinks";
 import { appointmentService } from "../services/appointmentService";
 import { getErrorMessage } from "@/shared/lib/api";
 import { PageHeader } from "@/shared/components/Feedback";
@@ -73,7 +74,10 @@ export default function AppointmentBookingPage() {
     const timer = setInterval(async () => {
       try {
         const latest = await appointmentService.get(appointment.id);
-        setAppointment(latest);
+        setAppointment({
+          ...latest,
+          meetingUrl: latest.meetingUrl ?? getTemporaryMeetingLink(latest.id),
+        });
       } catch {
         notify("Could not refresh appointment status. Reconnecting automatically.", "error");
       }

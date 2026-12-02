@@ -13,6 +13,10 @@ import { AppointmentMap } from "@/features/appointments/components/AppointmentMa
 import { appointmentService } from "@/features/appointments/services/appointmentService";
 import { useToast } from "@/shared/components/Toast";
 import { getErrorMessage } from "@/shared/lib/api";
+import {
+  getTemporaryMeetingLink,
+  saveTemporaryMeetingLink,
+} from "@/features/appointments/services/temporaryMeetingLinks";
 
 function RequestCountdown({ deadline }) {
   const [remaining, setRemaining] = useState(() => Math.max(0, new Date(deadline).getTime() - Date.now()));
@@ -31,8 +35,11 @@ function MeetingLinkEditor({ booking, onRefresh }) {
   async function save() {
     setSaving(true);
     try {
-      await appointmentService.setMeeting(booking.id, meetingLink);
-      notify("Meeting link saved.");
+      const updated = await appointmentService.setMeeting(booking.id, meetingLink);
+      const linkSaved = saveTemporaryMeetingLink(booking.id, updated.meetingUrl ?? meetingLink);
+      notify(linkSaved
+        ? "Meeting link sent to the patient."
+        : "Meeting link sent, but this tab could not retain a local copy.");
       setMeetingLink("");
       await onRefresh();
     } catch (error) {
@@ -56,6 +63,7 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview, onRef
       {bookings.map((b) => {
         const other = isPro ? b.patient : b.professional;
         const busy = busyId === b.id;
+        const meetingUrl = b.meetingUrl ?? getTemporaryMeetingLink(b.id);
         return (
           <li key={b.id} className="flex flex-wrap items-center gap-4 p-4 sm:px-6">
             <div className="flex min-w-56 flex-1 items-center gap-3">
@@ -76,12 +84,15 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview, onRef
             <StatusBadge status={b.status} />
 
             <div className="flex flex-wrap items-center gap-2">
-              {b.meetingUrl && (
-                <a className="btn-primary !px-3 !py-2" href={b.meetingUrl} target="_blank" rel="noreferrer">
+              {meetingUrl && (
+                <a className="btn-primary !px-3 !py-2" href={meetingUrl} target="_blank" rel="noreferrer">
                   <Icon name="video" size={16} /> Join call
                 </a>
               )}
-              {role === "doctor" && b.status === "accepted" && b.visitType === "virtual" && !b.meetingUrl && (
+              {role === "patient" && b.status === "accepted" && b.visitType === "virtual" && !meetingUrl && (
+                <span className="text-xs text-muted">Waiting for the doctor to send the meeting link.</span>
+              )}
+              {role === "doctor" && b.status === "accepted" && b.visitType === "virtual" && !meetingUrl && (
                 <MeetingLinkEditor booking={b} onRefresh={onRefresh} />
               )}
               {isPro && b.distanceKm != null && <span className="text-xs text-muted">{b.distanceKm} km away</span>}

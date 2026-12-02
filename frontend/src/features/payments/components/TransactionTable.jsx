@@ -5,7 +5,7 @@
  */
 import { Icon } from "@/shared/components/Icon";
 import { money } from "@/shared/lib/format";
-export function TransactionTable({ items, role }) {
+export function TransactionTable({ items, role, busyPaymentId, onConfirmDemo }) {
   const isPro = role !== "patient";
   return (
     <ul className="divide-y divide-line">
@@ -30,6 +30,15 @@ export function TransactionTable({ items, role }) {
           >
             {p.status}
           </span>
+          {!isPro && p.status === "pending" && (
+            <button
+              className="btn-outline"
+              disabled={busyPaymentId === p.bookingId}
+              onClick={() => onConfirmDemo(p.bookingId)}
+            >
+              {busyPaymentId === p.bookingId ? "Confirming..." : "Confirm demo payment"}
+            </button>
+          )}
         </li>
       ))}
     </ul>

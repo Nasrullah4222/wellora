@@ -62,7 +62,7 @@ export function professionalView(u) {
   };
 }
 
-/** Booking with human labels in the app time zone and only a persisted meeting link. */
+/** Booking with human labels in the app time zone. */
 export function bookingView(b) {
   return {
     id: b.id,

@@ -3,7 +3,7 @@
  * @description: Payments has no patient/provider columns, so every ledger query joins
  *               through Appointments. Money lives in DECIMAL(10,2) and is exposed as cents.
  *               Balances (one row per provider) tracks the provider's money:
- *                 accept   -> pending_balance   += amount
+ *                 paid     -> pending_balance   += amount
  *                 complete -> pending -= amount, available += amount, total_earnings += amount
  *                 cancel   -> pending_balance   -= amount (and the Payment becomes REFUNDED)
  *               There is no payout table, so available_balance simply accumulates.
@@ -14,7 +14,38 @@ import { sideColumn } from "./appointments.js";
 import { randomHex } from "../utils/helpers.js";
 import { toAmount, toCents } from "../utils/pricing.js";
 
-/** The card is "captured" when a provider accepts: a PAID payment with a generated transaction id. */
+export async function createPendingPayment(conn, { appointmentId, amountCents }) {
+  await exec(
+    `INSERT INTO Payments (appointment_id, amount, payment_method, payment_status, created_at)
+     VALUES ($1, $2, 'Awaiting payment', 'PENDING', NOW())`,
+    [appointmentId, toAmount(amountCents)],
+    conn,
+  );
+}
+
+export async function markPendingPaymentPaid(conn, appointmentId) {
+  const rows = await query(
+    `UPDATE Payments p
+        SET payment_status = 'PAID',
+            payment_method = 'Manual (demo)',
+            transaction_id = $2,
+            paid_at = NOW()
+       FROM Appointments a
+      WHERE p.appointment_id = $1
+        AND a.appointment_id = p.appointment_id
+        AND a.provider_id IS NOT NULL
+        AND a.status = 'ACCEPTED'
+        AND p.payment_status = 'PENDING'
+      RETURNING p.amount, a.provider_id`,
+    [appointmentId, `DEMO-${randomHex(8).toUpperCase()}`],
+    conn,
+  );
+  return rows[0]
+    ? { amountCents: toCents(rows[0].amount), providerId: rows[0].provider_id }
+    : null;
+}
+
+/** Records a completed payment after the payment provider confirms it. */
 export async function createPaidPayment(conn, { appointmentId, amountCents, method = "Card" }) {
   await exec(
     `INSERT INTO Payments (appointment_id, amount, payment_method, transaction_id, payment_status, paid_at, created_at)
@@ -37,6 +68,14 @@ export async function lockPaidAmountCents(conn, appointmentId) {
 export async function refundPayment(conn, appointmentId) {
   await exec(
     "UPDATE Payments SET payment_status = 'REFUNDED' WHERE appointment_id = $1 AND payment_status = 'PAID'",
+    [appointmentId],
+    conn,
+  );
+}
+
+export async function failPendingPayment(conn, appointmentId) {
+  await exec(
+    "UPDATE Payments SET payment_status = 'FAILED' WHERE appointment_id = $1 AND payment_status = 'PENDING'",
     [appointmentId],
     conn,
   );

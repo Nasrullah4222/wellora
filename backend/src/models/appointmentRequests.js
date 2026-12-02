@@ -231,10 +231,6 @@ export async function setAppointmentStatus(conn, appointmentId, status) {
   await exec("UPDATE appointments SET status = $2 WHERE appointment_id = $1", [appointmentId, status], conn);
 }
 
-export async function setMeetingLink(conn, appointmentId, meetingLink) {
-  await exec("UPDATE appointments SET meeting_link = $2 WHERE appointment_id = $1", [appointmentId, meetingLink], conn);
-}
-
 export async function getAppointmentRecipientUsers(appointmentId, db) {
   return query(
     `SELECT provider_id FROM appointment_recipients WHERE appointment_id = $1`,

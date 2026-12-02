@@ -31,7 +31,8 @@ export default function AppointmentsPage() {
     if (event.startsWith("appointment:request:") ||
         event === "appointment:provider:assigned" ||
         event === "appointment:request:accepted" ||
-        event === "appointment:requests:sync") void reload();
+        event === "appointment:requests:sync" ||
+        event === "appointment:meeting:ready") void reload();
     if (event === "appointment:request:already_accepted") {
       notify(payload?.message ?? "This appointment has already been accepted by another provider.", "error");
     }

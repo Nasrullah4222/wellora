@@ -69,10 +69,11 @@ src/views/index.js       JSON shapes the React app consumes
 | Appointment mode | `Services.service_type` (`VIRTUAL` or `HOME`); no duplicate appointment-mode column |
 | Booking status | `Appointments.status`; API `rejected` = `IGNORED`; `expired` is set when `response_deadline` passes (background timer and booking-list reads) |
 | Home-visit address | `Appointments.service_address` (defaults to `Patients.address`) |
-| Accept | status `ACCEPTED`, `accepted_at`, `Payments` row `PAID` with a `TXN-…` id, provider `Balances.pending_balance += amount` |
+| Accept | status `ACCEPTED`, `accepted_at`, `Payments` row `PENDING`; provider balance is unchanged until payment completion |
+| Confirm demo payment | Patient-only action marks a pending payment `PAID` and adds it to provider pending balance; this does not charge real money |
 | Complete | status `COMPLETED`, `completed_at`, `Service_Validations` `REQUESTED`, balance pending → available + `total_earnings` |
 | Patient confirms / disputes | `Service_Validations` `ACCEPTED` / `REJECTED` (+ `patient_feedback`), optional `Ratings` row |
-| Cancel after accept | status `CANCELLED`, payment `REFUNDED`, pending balance released |
+| Cancel after accept | status `CANCELLED`; a pending payment becomes `FAILED`, while a paid payment is `REFUNDED` |
 | Rating / review count | computed from `Ratings` via `Appointments.provider_id` (nothing denormalised) |
 | "Accepting bookings" | `User_Live_Status.is_available` |
 | Report | `Reports` row attached to an appointment; patient = `Appointments.patient_id`, uploader = `Appointments.provider_id`; `file_path` = random stored file name |
@@ -85,6 +86,7 @@ src/views/index.js       JSON shapes the React app consumes
 * **Booking notes** — accepted, not stored.
 * **Doctor experience / "offers virtual"** — doctors are always virtual-capable, experience is `0`.
 * **Video meeting** — the selected Zoom/Google Meet platform is stored. Until a platform API adapter is configured, the assigned doctor enters a real meeting URL; generated/fake URLs are never returned.
+* **Payment processing** — patient payment confirmation is currently an explicitly labeled demo action and does not process real money.
 * **License numbers** — required by `Doctors` / `Nurses`; if sign-up doesn't send one a placeholder `UNVERIFIED-XXXXXX` is stored and the professional can replace it in Settings.
 
 ### Tables not used by any endpoint yet
@@ -96,7 +98,8 @@ src/views/index.js       JSON shapes the React app consumes
 - Patients use `POST /appointments/requests` without a provider ID. Doctors can receive virtual or home requests; nurses receive home requests only.
 - Provider matching requires a recent online/available status, a matching specialty for doctors, and a clear appointment interval. A saved weekly schedule in the provider's timezone further restricts matching when present. Home requests additionally require a recent provider location within `APPOINTMENT_SERVICE_RADIUS_KM`.
 - The request, recipients, and persistent notification rows commit before Socket.IO sends `appointment:request:new`. Socket authentication uses the existing JWT via `handshake.auth.token`.
-- Providers accept with `POST /appointments/:id/accept`. A conditional database update assigns the first valid recipient, then updates payment/balance and all recipient states in the same transaction.
+- Providers accept with `POST /appointments/:id/accept`. A conditional database update assigns the first valid recipient, creates a pending payment, and updates recipient states in the same transaction.
+- Meeting links are relayed through Socket.IO and stored in each recipient browser's session storage for the current tab session; they are not persisted to the appointment row.
 - Providers configure their weekly schedule with `GET/PUT /providers/availability`, share location through `PUT /providers/location`, and toggle request availability with `PUT /providers/availability/status`.
 - Home-service map tiles use OpenStreetMap with attribution. Configure `VITE_GEOCODING_URL` to a geocoder that accepts `q` and returns `lat`, `lon`, and `display_name`; address search is intentionally unavailable until configured. Do not rely on unrestricted public geocoding in production.
 - Configure backend and frontend `APP_TIMEZONE` / `VITE_APP_TIMEZONE` consistently. Provider schedules carry their own IANA timezone.

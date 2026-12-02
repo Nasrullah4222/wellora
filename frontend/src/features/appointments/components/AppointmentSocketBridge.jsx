@@ -1,11 +1,18 @@
 import { useCallback, useRef } from "react";
+import { useAuth } from "@/features/auth/hooks/AuthContext";
 import { useToast } from "@/shared/components/Toast";
 import { useAppointmentSocket } from "../hooks/useAppointmentSocket";
+import { saveTemporaryMeetingLink } from "../services/temporaryMeetingLinks";
 
 export function AppointmentSocketBridge() {
+  const { user } = useAuth();
   const { notify } = useToast();
   const connectionErrorShown = useRef(false);
   const handleEvent = useCallback((event, payload) => {
+    if (event === "appointment:meeting:ready" && payload?.id && payload?.meetingUrl) {
+      saveTemporaryMeetingLink(payload.id, payload.meetingUrl);
+    }
+
     window.dispatchEvent(new CustomEvent("wellora:appointment-socket", {
       detail: { event, payload },
     }));
@@ -21,7 +28,7 @@ export function AppointmentSocketBridge() {
     } else if (event === "appointment:sync:error") {
       notify(payload?.message ?? "Unable to refresh appointment requests.", "error");
     }
-  }, [notify]);
+  }, [notify, user?.role]);
 
   useAppointmentSocket(handleEvent);
   return null;

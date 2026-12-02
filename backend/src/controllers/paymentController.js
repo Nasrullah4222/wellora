@@ -4,11 +4,14 @@
  *               (professionals) with lifetime / this-month totals. Providers also get
  *               their Balances row (available / pending / total earnings).
  */
-import { isProfessional } from "../models/constants.js";
-import { getBalance, listPayments } from "../models/payments.js";
+import { BOOKING, fromDbStatus, isProfessional } from "../models/constants.js";
+import { lockAppointment } from "../models/appointments.js";
+import { balanceOnAccept, getBalance, listPayments, markPendingPaymentPaid } from "../models/payments.js";
+import { transaction } from "../config/database.js";
 import { ok, paymentView } from "../views/index.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { nowLocal } from "../utils/helpers.js";
+import { ApiError } from "../utils/ApiError.js";
 
 /*
  * @feature: Payment History
@@ -28,4 +31,27 @@ export const list = asyncHandler(async (req, res) => {
   }
   const balance = isProfessional(req.user.role) ? { balance: await getBalance(req.user.id) } : {};
   return ok(res, { totalCents, thisMonthCents, count: payments.length, transactions: payments.map(paymentView), ...balance });
+});
+
+export const confirmDemo = asyncHandler(async (req, res) => {
+  const appointmentId = Number(req.params.bookingId);
+  if (!Number.isSafeInteger(appointmentId) || appointmentId < 1) {
+    throw new ApiError(400, "invalid booking id");
+  }
+
+  await transaction(async (conn) => {
+    const appointment = await lockAppointment(conn, appointmentId);
+    if (!appointment || appointment.patient_id !== req.user.id) {
+      throw new ApiError(404, "payment not found");
+    }
+    if (fromDbStatus(appointment.status) !== BOOKING.ACCEPTED || !appointment.provider_id) {
+      throw new ApiError(409, "only an accepted appointment can be paid");
+    }
+
+    const payment = await markPendingPaymentPaid(conn, appointmentId);
+    if (!payment) throw new ApiError(409, "this payment is no longer pending");
+    await balanceOnAccept(conn, payment.providerId, payment.amountCents);
+  });
+
+  return ok(res, { status: "paid", method: "Manual (demo)" });
 });

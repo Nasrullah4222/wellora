@@ -66,6 +66,7 @@ router.post("/reports", requireRoles(DOCTOR, NURSE), uploadSingleFile, reports.u
 
 // Payments & patients
 router.get("/payments", CARE_ROLES, payments.list);
+router.post("/payments/:bookingId/confirm-demo", requireRoles(PATIENT), payments.confirmDemo);
 router.get("/patients", requireRoles(DOCTOR, NURSE), users.patients);
 
 export default router;
