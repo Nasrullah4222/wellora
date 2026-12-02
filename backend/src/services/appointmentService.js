@@ -86,7 +86,10 @@ export async function createAppointmentRequest({ patientId, input, io }) {
     }
 
     if (!eligible.length) {
-      throw new ApiError(409, "No providers are currently online, nearby, and available for that appointment time. Adjust the time or location and try again.");
+      throw new ApiError(
+        409,
+        "No eligible providers were found. Providers must be online and available, match the requested service, and share a recent location within the service area. Any saved schedule must include the requested time.",
+      );
     }
 
     const appointmentId = await insertRequestAppointment(conn, {

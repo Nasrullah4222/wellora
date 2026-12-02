@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { requestSchema, availabilitySchema } from "../src/controllers/appointmentController.js";
-import { haversineKm } from "../src/models/appointmentRequests.js";
+import {
+  haversineKm,
+  isScheduleEligible,
+  isWithinServiceRadius,
+} from "../src/models/appointmentRequests.js";
 import { createMeetingForAppointment } from "../src/services/meetingProvider.js";
 
 test("home appointment requires an address and valid coordinates", () => {
@@ -54,6 +58,17 @@ test("provider schedule rejects overlapping intervals for the same mode", () => 
 test("Haversine distance returns a useful home-service distance", () => {
   const distance = haversineKm(23.8103, 90.4125, 23.8103, 90.4225);
   assert.ok(distance > 1 && distance < 1.2);
+});
+
+test("home-service matching uses a circular radius boundary", () => {
+  assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4225, 2), true);
+  assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4225, 1), false);
+});
+
+test("providers without saved schedules can receive requests, while saved schedules constrain them", () => {
+  assert.equal(isScheduleEligible(false, false), true);
+  assert.equal(isScheduleEligible(true, false), false);
+  assert.equal(isScheduleEligible(true, true), true);
 });
 
 test("meeting integration reports manual setup without inventing a URL", async () => {

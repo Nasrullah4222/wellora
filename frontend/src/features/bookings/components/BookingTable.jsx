@@ -127,7 +127,7 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview, onRef
                 <span className="text-xs font-semibold text-green">Service confirmed</span>
               )}
             </div>
-            {isPro && b.visitType === "home" && b.serviceLatitude != null && b.serviceLongitude != null && (
+            {b.visitType === "home" && b.serviceLatitude != null && b.serviceLongitude != null && (
               <div className="w-full space-y-2 sm:pl-14">
                 <p className="text-sm text-muted">{b.serviceAddress}</p>
                 <AppointmentMap

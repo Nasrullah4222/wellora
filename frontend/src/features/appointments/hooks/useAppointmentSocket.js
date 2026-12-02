@@ -34,8 +34,11 @@ export function useAppointmentSocket(onEvent) {
       "appointment:sync:error",
     ];
     for (const event of events) socket.on(event, (payload) => callbackRef.current?.(event, payload));
-    socket.on("connect_error", () => callbackRef.current?.("connect_error"));
-    socket.on("connect", () => socket.emit("provider:presence:heartbeat"));
+    socket.on("connect_error", (error) => callbackRef.current?.("connect_error", { message: error.message }));
+    socket.on("connect", () => {
+      socket.emit("provider:presence:heartbeat");
+      callbackRef.current?.("connect");
+    });
     const heartbeat = setInterval(() => socket.emit("provider:presence:heartbeat"), 60000);
     return () => {
       clearInterval(heartbeat);

@@ -46,7 +46,13 @@ export async function findMatchingProviders(conn, { role, service, mode, latitud
       ...provider,
       distanceKm: haversineKm(latitude, longitude, Number(provider.latitude), Number(provider.longitude)),
     }))
-    .filter((provider) => provider.distanceKm <= radiusKm)
+    .filter((provider) => isWithinServiceRadius(
+      latitude,
+      longitude,
+      Number(provider.latitude),
+      Number(provider.longitude),
+      radiusKm,
+    ))
     .sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
@@ -60,27 +66,45 @@ export function haversineKm(lat1, lon1, lat2, lon2) {
   return 6371.0088 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
+export function isWithinServiceRadius(latitude, longitude, providerLatitude, providerLongitude, radiusKm) {
+  return haversineKm(latitude, longitude, providerLatitude, providerLongitude) <= radiusKm;
+}
+
+export function isScheduleEligible(hasConfiguredSchedule, hasMatchingSlot) {
+  return !hasConfiguredSchedule || hasMatchingSlot;
+}
+
 export async function isProviderScheduled(conn, { providerId, scheduledAt, durationMinutes, mode }) {
   const rows = await query(
-    `SELECT 1
-       FROM provider_availability av
-      WHERE av.provider_id = $1
-        AND av.service_mode = $4
-        AND av.is_active = true
-        AND (av.effective_from IS NULL OR av.effective_from <= ($2::timestamptz AT TIME ZONE av.timezone_name)::date)
-        AND (av.effective_until IS NULL OR av.effective_until >= ($2::timestamptz AT TIME ZONE av.timezone_name)::date)
-        AND av.day_of_week = EXTRACT(ISODOW FROM ($2::timestamptz AT TIME ZONE av.timezone_name))
-        AND ($2::timestamptz AT TIME ZONE av.timezone_name)::time >= av.start_time
-        AND (($2::timestamptz AT TIME ZONE av.timezone_name)::time + ($3::integer * INTERVAL '1 minute')) <= av.end_time
-        AND MOD(
-          EXTRACT(EPOCH FROM (($2::timestamptz AT TIME ZONE av.timezone_name)::time - av.start_time)),
-          av.slot_interval_minutes * 60
-        ) = 0
-      LIMIT 1`,
+    `SELECT
+       EXISTS (
+         SELECT 1
+           FROM provider_availability configured
+          WHERE configured.provider_id = $1
+            AND configured.service_mode = $4
+            AND configured.is_active = true
+       ) AS has_configured_schedule,
+       EXISTS (
+         SELECT 1
+           FROM provider_availability av
+          WHERE av.provider_id = $1
+            AND av.service_mode = $4
+            AND av.is_active = true
+            AND (av.effective_from IS NULL OR av.effective_from <= ($2::timestamptz AT TIME ZONE av.timezone_name)::date)
+            AND (av.effective_until IS NULL OR av.effective_until >= ($2::timestamptz AT TIME ZONE av.timezone_name)::date)
+            AND av.day_of_week = EXTRACT(ISODOW FROM ($2::timestamptz AT TIME ZONE av.timezone_name))
+            AND ($2::timestamptz AT TIME ZONE av.timezone_name)::time >= av.start_time
+            AND (($2::timestamptz AT TIME ZONE av.timezone_name)::time + ($3::integer * INTERVAL '1 minute')) <= av.end_time
+            AND MOD(
+              EXTRACT(EPOCH FROM (($2::timestamptz AT TIME ZONE av.timezone_name)::time - av.start_time)),
+              av.slot_interval_minutes * 60
+            ) = 0
+       ) AS has_matching_slot`,
     [providerId, scheduledAt, durationMinutes, mode.toUpperCase()],
     conn,
   );
-  return rows.length > 0;
+  const schedule = rows[0];
+  return isScheduleEligible(schedule?.has_configured_schedule === true, schedule?.has_matching_slot === true);
 }
 
 export async function getServiceDuration(conn, serviceId) {
