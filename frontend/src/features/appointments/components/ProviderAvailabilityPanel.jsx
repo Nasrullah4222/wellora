@@ -18,6 +18,13 @@ const emptySchedule = () => days.map(([dayOfWeek]) => ({
   serviceMode: "home",
 }));
 
+function getLocationErrorMessage(error) {
+  if (error?.code === 1) return "Location permission is blocked. Allow location access in your browser and try again.";
+  if (error?.code === 2) return "Your current location could not be determined. Check your device location settings and try again.";
+  if (error?.code === 3) return "The location request timed out. Try sharing your location again.";
+  return getErrorMessage(error);
+}
+
 export function ProviderAvailabilityPanel() {
   const { user, setUser } = useAuth();
   const { notify } = useToast();
@@ -92,7 +99,7 @@ export function ProviderAvailabilityPanel() {
       const position = await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
           resolve,
-          () => reject(new Error("Location permission was denied or unavailable.")),
+          reject,
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
         );
       });
@@ -101,10 +108,14 @@ export function ProviderAvailabilityPanel() {
         longitude: position.coords.longitude,
       });
       setProviderLocation(saved);
-      if (notifySuccess) notify("Your location was updated.");
+      if (notifySuccess) {
+        notify(saved.broadcastFailed
+          ? "Your location was saved, but live updates to existing appointments could not be sent."
+          : "Your location was updated.", saved.broadcastFailed ? "error" : "success");
+      }
       return true;
     } catch (error) {
-      if (notifyError) notify(getErrorMessage(error), "error");
+      if (notifyError) notify(getLocationErrorMessage(error), "error");
       return false;
     } finally {
       setLocationBusy(false);

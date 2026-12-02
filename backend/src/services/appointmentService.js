@@ -397,20 +397,34 @@ export async function saveAvailability(providerId, entries) {
 
 export async function setProviderLocation(providerId, location, io) {
   const saved = await transaction((conn) => updateProviderLocation(conn, providerId, location));
-  const patients = await listPatientsForProviderLocation(providerId);
   const payload = {
     providerId,
     latitude: Number(saved.latitude),
     longitude: Number(saved.longitude),
     updatedAt: saved.updatedAt,
   };
-  for (const patient of patients) io?.to(userRoom(patient.patient_id)).emit("appointment:provider:location", payload);
+  let broadcastFailed = false;
+  try {
+    const patients = await listPatientsForProviderLocation(providerId);
+    for (const patient of patients) {
+      try {
+        io?.to(userRoom(patient.patient_id)).emit("appointment:provider:location", payload);
+      } catch (error) {
+        broadcastFailed = true;
+        console.error(`provider location broadcast failed for patient ${patient.patient_id}:`, error.message);
+      }
+    }
+  } catch (error) {
+    broadcastFailed = true;
+    console.error("provider location recipients could not be loaded:", error.message);
+  }
   return {
     latitude: payload.latitude,
     longitude: payload.longitude,
     updatedAt: payload.updatedAt,
     coverageRadiusKm: env.booking.providerCoverageRadiusKm,
     locationMaxAgeMinutes: env.booking.locationMaxAgeMinutes,
+    broadcastFailed,
   };
 }
 
