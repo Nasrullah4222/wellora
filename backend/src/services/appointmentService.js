@@ -78,16 +78,23 @@ export async function createAppointmentRequest({ patientId, input, io }) {
     const serviceId = await findOrCreateService(conn, input.service, toDbVisit(mode));
     const durationMinutes = await getServiceDuration(conn, serviceId);
     const eligible = [];
+    let scheduleMatched = false;
     for (const candidate of candidates) {
       if (!(await isProviderScheduled(conn, { providerId: candidate.id, scheduledAt, durationMinutes, mode }))) continue;
+      scheduleMatched = true;
       if (await hasScheduleConflict(conn, { providerId: candidate.id, scheduledAt, durationMinutes })) continue;
       eligible.push(candidate);
     }
 
     if (!eligible.length) {
+      const message = candidates.length === 0
+        ? "No provider is online and available with a recent location inside the service area for this service."
+        : !scheduleMatched
+          ? "Nearby providers are online, but none have a saved schedule covering this appointment time and service type."
+          : "Nearby providers are available at that time, but already have another appointment.";
       throw new ApiError(
         409,
-        "No eligible providers were found. Providers must be online and available, match the requested service, and share a recent location within the service area. Any saved schedule must include the requested time.",
+        message,
       );
     }
 

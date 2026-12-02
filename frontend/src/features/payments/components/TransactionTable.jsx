@@ -36,7 +36,7 @@ export function TransactionTable({ items, role, busyPaymentId, onConfirmDemo }) 
               disabled={busyPaymentId === p.bookingId}
               onClick={() => onConfirmDemo(p.bookingId)}
             >
-              {busyPaymentId === p.bookingId ? "Confirming..." : "Confirm demo payment"}
+              {busyPaymentId === p.bookingId ? "Processing..." : "Pay doctor"}
             </button>
           )}
         </li>

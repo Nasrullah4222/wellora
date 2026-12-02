@@ -19,7 +19,7 @@ const emptySchedule = () => days.map(([dayOfWeek]) => ({
 }));
 
 export function ProviderAvailabilityPanel() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { notify } = useToast();
   const [available, setAvailable] = useState(Boolean(user?.accepting));
   const [schedule, setSchedule] = useState(emptySchedule);
@@ -90,6 +90,7 @@ export function ProviderAvailabilityPanel() {
       }
       await appointmentService.updateStatus({ isOnline: true, isAvailable: next });
       setAvailable(next);
+      setUser((current) => current ? { ...current, accepting: next } : current);
       if (!next) {
         notify("You will not receive new requests.");
       } else if (user?.role === "doctor" && !locationSaved) {
@@ -133,7 +134,7 @@ export function ProviderAvailabilityPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold">Availability & location</h2>
-          <p className="mt-1 text-sm text-muted">Signing in alone does not opt you in. Turn on availability to receive requests; home visits also require a recent shared location. Doctors only receive services matching their specialty. Saved schedules further restrict request times.</p>
+          <p className="mt-1 text-sm text-muted">Signing in alone does not opt you in. Turn on availability to receive requests; home visits also require a recent shared location, refreshed while you remain signed in and available. Doctors only receive services matching their specialty. Saved schedules further restrict request times.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-outline" onClick={shareLocation} disabled={locationBusy}>
