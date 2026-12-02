@@ -388,6 +388,16 @@ export async function readProviderAvailability(providerId) {
   );
 }
 
+export async function readProviderLocation(providerId) {
+  const rows = await query(
+    `SELECT latitude, longitude, last_location_update AS "updatedAt"
+       FROM user_live_status
+      WHERE user_id = $1 AND latitude IS NOT NULL AND longitude IS NOT NULL`,
+    [providerId],
+  );
+  return rows[0] ?? null;
+}
+
 export async function updateProviderLocation(conn, providerId, { latitude, longitude }) {
   const { rows } = await exec(
     `INSERT INTO user_live_status
@@ -398,7 +408,7 @@ export async function updateProviderLocation(conn, providerId, { latitude, longi
            longitude = EXCLUDED.longitude,
            last_location_update = NOW(),
            updated_at = NOW()
-     RETURNING user_id`,
+     RETURNING latitude, longitude, last_location_update AS "updatedAt"`,
     [providerId, latitude, longitude],
     conn,
   );

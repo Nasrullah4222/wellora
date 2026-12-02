@@ -11,6 +11,10 @@ const toInt = (value, fallback) => {
   const n = Number.parseInt(value ?? "", 10);
   return Number.isNaN(n) ? fallback : n;
 };
+const toPositiveNumber = (value, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
 
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
@@ -49,7 +53,7 @@ export const env = {
   booking: {
     responseHours: toInt(process.env.APPOINTMENT_RESPONSE_HOURS, 24),
     emergencyResponseMinutes: toInt(process.env.EMERGENCY_RESPONSE_MINUTES, 15),
-    serviceRadiusKm: toInt(process.env.APPOINTMENT_SERVICE_RADIUS_KM, 30),
+    providerCoverageRadiusKm: toPositiveNumber(process.env.PROVIDER_COVERAGE_RADIUS_KM, 1.25),
     locationMaxAgeMinutes: toInt(process.env.PROVIDER_LOCATION_MAX_AGE_MINUTES, 15),
     requestRateLimit: toInt(process.env.APPOINTMENT_REQUEST_RATE_LIMIT, 5),
     locationRateLimit: toInt(process.env.PROVIDER_LOCATION_RATE_LIMIT, 30),

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import L from "leaflet";
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 const GEOCODING_URL = import.meta.env.VITE_GEOCODING_URL;
 const DEFAULT_CENTER = [20, 0];
@@ -99,7 +99,7 @@ export function LocationSearch({ onSelect }) {
   );
 }
 
-export function AppointmentMap({ location, onLocationChange, address, onAddressChange, readOnly = false }) {
+export function AppointmentMap({ location, onLocationChange, address, onAddressChange, readOnly = false, coverageRadiusKm }) {
   const markerIcon = useMemo(() => L.divIcon({
     className: "wellora-map-marker",
     html: "<span></span>",
@@ -157,6 +157,13 @@ export function AppointmentMap({ location, onLocationChange, address, onAddressC
           />
           <MapCenter location={location} />
           <MapClick onSelect={onLocationChange} readOnly={readOnly} />
+          {location && coverageRadiusKm > 0 && (
+            <Circle
+              center={[location.latitude, location.longitude]}
+              radius={coverageRadiusKm * 1000}
+              pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.12, weight: 2 }}
+            />
+          )}
           {location && (
             <Marker
               position={[location.latitude, location.longitude]}

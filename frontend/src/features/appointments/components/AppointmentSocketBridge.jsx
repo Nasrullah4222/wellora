@@ -36,10 +36,11 @@ export function AppointmentSocketBridge() {
             maximumAge: 30000,
           });
         });
-        await appointmentService.updateLocation({
+        const location = await appointmentService.updateLocation({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         });
+        window.dispatchEvent(new CustomEvent("wellora:provider-location-updated", { detail: location }));
         if (active) locationRefreshFailureShown.current = false;
       } catch {
         if (active && !locationRefreshFailureShown.current) {

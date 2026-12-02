@@ -9,6 +9,7 @@ export const appointmentService = {
   decline: (id) => unwrap(api.post(`/appointments/${id}/decline`)),
   setMeeting: (id, meetingLink) => unwrap(api.post(`/appointments/${id}/meeting`, { meetingLink })),
   availability: () => unwrap(api.get("/providers/availability")),
+  getProviderLocation: () => unwrap(api.get("/providers/location")),
   saveAvailability: (entries) => unwrap(api.put("/providers/availability", { entries })),
   updateLocation: (location) => unwrap(api.put("/providers/location", location)),
   updateStatus: (status) => unwrap(api.put("/providers/availability/status", status)),

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/hooks/AuthContext";
 import { useToast } from "@/shared/components/Toast";
 import { getErrorMessage } from "@/shared/lib/api";
+import { AppointmentMap } from "./AppointmentMap";
 import { appointmentService } from "../services/appointmentService";
 
 const days = [
@@ -9,7 +10,6 @@ const days = [
   [5, "Friday"], [6, "Saturday"], [7, "Sunday"],
 ];
 const timezone = import.meta.env.VITE_APP_TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-
 const emptySchedule = () => days.map(([dayOfWeek]) => ({
   dayOfWeek,
   enabled: false,
@@ -23,6 +23,8 @@ export function ProviderAvailabilityPanel() {
   const { notify } = useToast();
   const [available, setAvailable] = useState(Boolean(user?.accepting));
   const [schedule, setSchedule] = useState(emptySchedule);
+  const [providerLocation, setProviderLocation] = useState(null);
+  const [locationFresh, setLocationFresh] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
@@ -49,6 +51,37 @@ export function ProviderAvailabilityPanel() {
     return () => { active = false; };
   }, [notify]);
 
+  useEffect(() => {
+    let active = true;
+    appointmentService.getProviderLocation()
+      .then((location) => {
+        if (active && location?.latitude != null && location?.longitude != null) setProviderLocation(location);
+      })
+      .catch((error) => {
+        if (active) notify(getErrorMessage(error), "error");
+      });
+    function handleLocationUpdate(event) {
+      setProviderLocation(event.detail);
+    }
+    window.addEventListener("wellora:provider-location-updated", handleLocationUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener("wellora:provider-location-updated", handleLocationUpdate);
+    };
+  }, [notify]);
+
+  useEffect(() => {
+    if (!providerLocation?.updatedAt) {
+      setLocationFresh(false);
+      return undefined;
+    }
+    const expiresAt = new Date(providerLocation.updatedAt).getTime() + providerLocation.locationMaxAgeMinutes * 60 * 1000;
+    const updateFreshness = () => setLocationFresh(expiresAt > Date.now());
+    updateFreshness();
+    const timeoutId = window.setTimeout(updateFreshness, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timeoutId);
+  }, [providerLocation]);
+
   async function saveCurrentLocation({ notifySuccess = true, notifyError = true } = {}) {
     if (!navigator.geolocation) {
       if (notifyError) notify("This browser does not support location sharing.", "error");
@@ -63,10 +96,11 @@ export function ProviderAvailabilityPanel() {
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
         );
       });
-      await appointmentService.updateLocation({
+      const saved = await appointmentService.updateLocation({
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
       });
+      setProviderLocation(saved);
       if (notifySuccess) notify("Your location was updated.");
       return true;
     } catch (error) {
@@ -145,6 +179,24 @@ export function ProviderAvailabilityPanel() {
           </button>
         </div>
       </div>
+
+      {providerLocation && (
+        <div className="space-y-2">
+          <p className="text-sm text-muted">
+            Coverage area: {(providerLocation.coverageRadiusKm * 2).toFixed(1)} km diameter ({providerLocation.coverageRadiusKm.toFixed(2)} km radius). {locationFresh
+              ? `This location is active for ${providerLocation.locationMaxAgeMinutes} minutes after sharing.`
+              : "Location expired; share it again to receive home-service requests."}
+          </p>
+          <AppointmentMap
+            location={providerLocation}
+            onLocationChange={() => {}}
+            address=""
+            onAddressChange={() => {}}
+            readOnly
+            coverageRadiusKm={locationFresh ? providerLocation.coverageRadiusKm : undefined}
+          />
+        </div>
+      )}
 
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

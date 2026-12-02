@@ -61,8 +61,8 @@ test("Haversine distance returns a useful home-service distance", () => {
 });
 
 test("home-service matching uses a circular radius boundary", () => {
-  assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4225, 2), true);
-  assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4225, 1), false);
+  assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4245, 1.25), true);
+  assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4255, 1.25), false);
 });
 
 test("providers without saved schedules can receive requests, while saved schedules constrain them", () => {

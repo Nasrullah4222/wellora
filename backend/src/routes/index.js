@@ -55,6 +55,7 @@ router.post("/appointments/:id/cancel", requireRoles(PATIENT), appointments.canc
 router.post("/appointments/:id/meeting", requireRoles(DOCTOR), validate(appointments.meetingSchema, "enter a valid Zoom or Google Meet URL"), appointments.setMeeting);
 
 router.get("/providers/availability", PROVIDER_ROLES, appointments.getAvailability);
+router.get("/providers/location", PROVIDER_ROLES, appointments.getProviderLocation);
 router.put("/providers/availability", PROVIDER_ROLES, validate(appointments.availabilitySchema, "please provide a valid weekly schedule"), appointments.putAvailability);
 router.put("/providers/location", PROVIDER_ROLES, rateLimit({ limit: 30, keyPrefix: "provider-location" }), validate(appointments.locationSchema, "provide valid location coordinates"), appointments.updateLocation);
 router.put("/providers/availability/status", PROVIDER_ROLES, validate(appointments.providerStatusSchema, "provide valid online and availability status"), appointments.updateProviderStatus);

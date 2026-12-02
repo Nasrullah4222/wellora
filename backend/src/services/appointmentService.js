@@ -31,6 +31,7 @@ import {
   providerProfileExists,
   providerStatus,
   readProviderAvailability,
+  readProviderLocation,
   replaceProviderAvailability,
   setProviderOnline,
   setAppointmentStatus,
@@ -56,7 +57,7 @@ function appointmentMode(serviceType) {
 }
 
 function radiusForRequest() {
-  return env.booking.serviceRadiusKm;
+  return env.booking.providerCoverageRadiusKm;
 }
 
 export async function createAppointmentRequest({ patientId, input, io }) {
@@ -375,6 +376,17 @@ export async function getAvailability(providerId) {
   return readProviderAvailability(providerId);
 }
 
+export async function getProviderLocation(providerId) {
+  const location = await readProviderLocation(providerId);
+  return {
+    latitude: location ? Number(location.latitude) : null,
+    longitude: location ? Number(location.longitude) : null,
+    updatedAt: location?.updatedAt ?? null,
+    coverageRadiusKm: env.booking.providerCoverageRadiusKm,
+    locationMaxAgeMinutes: env.booking.locationMaxAgeMinutes,
+  };
+}
+
 export async function saveAvailability(providerId, entries) {
   await transaction(async (conn) => {
     if (!(await providerProfileExists(conn, providerId))) throw new ApiError(404, "Provider profile not found.");
@@ -386,9 +398,20 @@ export async function saveAvailability(providerId, entries) {
 export async function setProviderLocation(providerId, location, io) {
   const saved = await transaction((conn) => updateProviderLocation(conn, providerId, location));
   const patients = await listPatientsForProviderLocation(providerId);
-  const payload = { providerId, latitude: location.latitude, longitude: location.longitude, updatedAt: new Date().toISOString() };
+  const payload = {
+    providerId,
+    latitude: Number(saved.latitude),
+    longitude: Number(saved.longitude),
+    updatedAt: saved.updatedAt,
+  };
   for (const patient of patients) io?.to(userRoom(patient.patient_id)).emit("appointment:provider:location", payload);
-  return saved;
+  return {
+    latitude: payload.latitude,
+    longitude: payload.longitude,
+    updatedAt: payload.updatedAt,
+    coverageRadiusKm: env.booking.providerCoverageRadiusKm,
+    locationMaxAgeMinutes: env.booking.locationMaxAgeMinutes,
+  };
 }
 
 export async function setProviderAvailabilityStatus(providerId, status, io) {

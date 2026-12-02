@@ -13,6 +13,7 @@ import {
   createAppointmentRequest,
   declineAppointmentRequest,
   getAvailability as loadAvailability,
+  getProviderLocation as loadProviderLocation,
   saveAvailability,
   setProviderAvailabilityStatus,
   setProviderLocation,
@@ -172,6 +173,10 @@ export const cancel = asyncHandler(async (req, res) => {
 
 export const getAvailability = asyncHandler(async (req, res) => {
   return ok(res, await loadAvailability(req.user.id));
+});
+
+export const getProviderLocation = asyncHandler(async (req, res) => {
+  return ok(res, await loadProviderLocation(req.user.id));
 });
 
 export const putAvailability = asyncHandler(async (req, res) => {
