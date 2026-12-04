@@ -125,7 +125,7 @@ export const analyze = asyncHandler(async (req, res) => {
     const text = redactReportIdentifiers(form.data.reviewedText);
     await updateAnalysisStage(analysisId, "analyzing");
     const result = await analyzeReport(text.text);
-    await completeAnalysis(analysisId, result, env.geminiModel);
+    await completeAnalysis(analysisId, result, env.welloraModel);
   } catch (error) {
     await failAnalysis(analysisId);
     console.error("Smart Planner analysis failed:", error.name);

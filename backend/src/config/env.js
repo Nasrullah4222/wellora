@@ -42,8 +42,8 @@ export const env = {
 
   uploadDir: process.env.UPLOAD_DIR ?? "./uploads",
   maxUploadMb: toInt(process.env.MAX_UPLOAD_MB, 10),
-  geminiApiKey: process.env.GEMINI_API ?? "",
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
+  welloraApi: (process.env.WELLORA_API ?? "").trim(),
+  welloraModel: (process.env.WELLORA_MODEL ?? "").trim(),
 
   // The schema has no fee column, so visit fees come from here (see utils/pricing.js).
   pricing: {
