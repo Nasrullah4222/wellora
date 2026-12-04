@@ -52,11 +52,15 @@ export default function ReportsPage() {
                   <strong className="block text-sm text-navy">{r.title}</strong>
                   <span className="text-xs text-muted">
                     {isPro ? `Patient: ${r.patient.fullName}` : `Uploaded by ${r.uploader.fullName}`} · {r.dateLabel} ·{" "}
-                    {fileSize(r.fileSize)}
+                    {r.fileAvailable === false ? "File unavailable" : fileSize(r.fileSize)}
                   </span>
                 </div>
-                <button className="btn-outline" onClick={() => reportService.download(r).catch((e) => notify(getErrorMessage(e), "error"))}>
-                  <Icon name="download" size={16} /> Download
+                <button
+                  className="btn-outline"
+                  disabled={r.fileAvailable === false}
+                  onClick={() => reportService.download(r).catch((e) => notify(getErrorMessage(e), "error"))}
+                >
+                  <Icon name="download" size={16} /> {r.fileAvailable === false ? "File unavailable" : "Download"}
                 </button>
               </li>
             ))}

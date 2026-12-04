@@ -27,7 +27,7 @@ export default function SmartPlannerPage() {
   const { notify } = useToast();
   const planner = useAsync(() => smartPlannerService.history(), []);
   const reports = useAsync(() => reportService.list(), []);
-  const doctorReports = reports.data?.filter((report) => report.uploader?.role === "doctor") ?? [];
+  const careTeamReports = reports.data?.filter((report) => ["doctor", "nurse"].includes(report.uploader?.role)) ?? [];
   const [preview, setPreview] = useState(null);
   const [reviewedText, setReviewedText] = useState("");
   const [consent, setConsent] = useState(false);
@@ -197,19 +197,22 @@ export default function SmartPlannerPage() {
                 <Spinner label="Loading your reports..." />
               ) : reports.error ? (
                 <div className="mt-4"><ErrorState message={reports.error} onRetry={reports.reload} /></div>
-              ) : doctorReports.length ? (
+              ) : careTeamReports.length ? (
                 <ul className="mt-4 divide-y divide-line">
-                  {doctorReports.map((report) => (
+                  {careTeamReports.map((report) => (
                     <li key={report.id} className="flex flex-wrap items-center gap-3 py-4">
                       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
                         <Icon name="file" />
                       </span>
                       <div className="min-w-40 flex-1">
                         <strong className="block text-sm text-navy">{report.title}</strong>
-                        <span className="text-xs text-muted">{report.dateLabel} · {report.fileName}</span>
+                        <span className="text-xs text-muted">
+                          {report.dateLabel} · {report.fileName}
+                          {report.fileAvailable === false && " · File unavailable on server"}
+                        </span>
                       </div>
-                      <button className="btn-outline" disabled={Boolean(busy)} onClick={() => void previewReport(report.id)}>
-                        {busy === "preview" ? "Reading..." : "Review report"}
+                      <button className="btn-outline" disabled={Boolean(busy) || report.fileAvailable === false} onClick={() => void previewReport(report.id)}>
+                        {report.fileAvailable === false ? "File unavailable" : busy === "preview" ? "Reading..." : "Review report"}
                       </button>
                     </li>
                   ))}
@@ -217,8 +220,8 @@ export default function SmartPlannerPage() {
               ) : (
                 <EmptyState
                   icon="file"
-                  title="No doctor reports available"
-                  text="Reports uploaded by your doctor will appear in Medical Reports."
+                  title="No care-team reports available"
+                  text="Reports uploaded by your doctor or nurse will appear in Medical Reports."
                   action={<Link className="btn-primary mt-2" to="/reports">Open Medical Reports</Link>}
                 />
               )}

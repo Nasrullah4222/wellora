@@ -102,13 +102,14 @@ export function bookingView(b) {
   };
 }
 
-export const reportView = (r, { mimeType, fileSize }) => ({
+export const reportView = (r, { mimeType, fileSize, fileAvailable = true }) => ({
   id: r.id,
   appointmentId: r.appointmentId,
   title: r.title,
   fileName: r.fileName,
   mimeType,
   fileSize,
+  fileAvailable,
   patient: party(r.patient),
   uploader: party(r.uploader),
   createdAt: new Date(r.uploadedAt).toISOString(),

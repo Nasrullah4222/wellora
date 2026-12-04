@@ -46,8 +46,23 @@ function storedPath(filePath) {
 /** mimeType comes from the stored extension; fileSize from the file on disk (the schema stores neither). */
 async function present(report) {
   const full = storedPath(report.filePath);
-  const size = full ? await fs.stat(full).then((s) => s.size).catch(() => 0) : 0;
-  return reportView(report, { mimeType: MIME_BY_EXT[path.extname(report.filePath)] ?? "application/octet-stream", fileSize: size });
+  if (!full) throw new ApiError(500, "stored report file path is invalid");
+
+  let fileSize = 0;
+  let fileAvailable = false;
+  try {
+    const stat = await fs.stat(full);
+    fileAvailable = stat.isFile();
+    if (fileAvailable) fileSize = stat.size;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    console.error(`report file missing (report ${report.id}; path ${report.filePath}; UPLOAD_DIR ${env.uploadDir})`);
+  }
+  return reportView(report, {
+    mimeType: MIME_BY_EXT[path.extname(report.filePath)] ?? "application/octet-stream",
+    fileSize,
+    fileAvailable,
+  });
 }
 
 /*
