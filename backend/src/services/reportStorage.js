@@ -14,7 +14,7 @@ function supabaseConfig() {
   try {
     parsedUrl = new URL(supabaseUrl);
   } catch {
-    throw new ApiError(503, "SUPABASE_URL must be the Supabase project URL, not a PostgreSQL connection URL");
+    throw new ApiError(503, "SUPABASE_URL must be the HTTPS project base URL, without /rest/v1 or query parameters");
   }
   const isLocalHttp = env.nodeEnv !== "production"
     && parsedUrl.protocol === "http:"
@@ -27,7 +27,7 @@ function supabaseConfig() {
     || parsedUrl.username
     || parsedUrl.password
   ) {
-    throw new ApiError(503, "SUPABASE_URL must be the Supabase project URL, not a PostgreSQL connection URL");
+    throw new ApiError(503, "SUPABASE_URL must be the HTTPS project base URL, without /rest/v1 or query parameters");
   }
   return {
     baseUrl: parsedUrl.origin,

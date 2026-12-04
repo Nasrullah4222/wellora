@@ -100,7 +100,14 @@ test("report storage uses private Supabase Storage and keeps legacy local files 
   env.supabaseUrl = "postgresql://postgres:password@db.example.com:5432/postgres";
   await assert.rejects(
     storeReportFile(legacyBytes, ".pdf", "application/pdf"),
-    (error) => error.status === 503 && /not a PostgreSQL connection URL/.test(error.message),
+    (error) => error.status === 503 && /HTTPS project base URL/.test(error.message),
+  );
+  assert.equal(requests.length, requestCount);
+
+  env.supabaseUrl = "https://wellora-test.supabase.co/rest/v1/";
+  await assert.rejects(
+    storeReportFile(legacyBytes, ".pdf", "application/pdf"),
+    (error) => error.status === 503 && error.message.includes("without /rest/v1"),
   );
   assert.equal(requests.length, requestCount);
 });
