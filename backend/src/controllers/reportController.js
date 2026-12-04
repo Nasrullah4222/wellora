@@ -56,6 +56,7 @@ async function present(report) {
  *               patients for professionals.
  */
 export const list = asyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store");
   const reports = isProfessional(req.user.role) ? await listReportsForProfessional(req.user.id) : await listReportsForPatient(req.user.id);
   return ok(res, await Promise.all(reports.map(present)));
 });

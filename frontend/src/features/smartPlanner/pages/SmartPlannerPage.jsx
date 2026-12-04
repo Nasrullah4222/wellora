@@ -39,6 +39,18 @@ export default function SmartPlannerPage() {
   const [day, setDay] = useState(1);
 
   useEffect(() => {
+    const refreshReports = () => {
+      if (document.visibilityState === "visible") void reports.reload();
+    };
+    window.addEventListener("focus", refreshReports);
+    document.addEventListener("visibilitychange", refreshReports);
+    return () => {
+      window.removeEventListener("focus", refreshReports);
+      document.removeEventListener("visibilitychange", refreshReports);
+    };
+  }, [reports.reload]);
+
+  useEffect(() => {
     if (!analysisId && planner.data?.analyses?.[0]) setAnalysisId(planner.data.analyses[0].id);
     if (!planId && planner.data?.plans?.[0]) setPlanId(planner.data.plans[0].id);
   }, [analysisId, planId, planner.data]);
@@ -169,7 +181,17 @@ export default function SmartPlannerPage() {
                   <h2 className="text-lg font-bold text-navy">Start with a report</h2>
                   <p className="mt-1 text-sm text-muted">Only reports in your own account are available here.</p>
                 </div>
-                <Link to="/reports" className="btn-outline">View reports</Link>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    disabled={reports.loading}
+                    onClick={() => void reports.reload()}
+                  >
+                    {reports.loading ? "Refreshing..." : "Refresh reports"}
+                  </button>
+                  <Link to="/reports" className="btn-outline">View reports</Link>
+                </div>
               </div>
               {reports.loading && !reports.data ? (
                 <Spinner label="Loading your reports..." />
