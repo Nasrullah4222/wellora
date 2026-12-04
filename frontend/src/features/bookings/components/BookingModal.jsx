@@ -17,12 +17,14 @@ const services = {
   nurse: ["Wound care and assessment", "Medication support", "Post-operative assistance", "Health assessment"],
 };
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+const timezone = import.meta.env.VITE_APP_TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
 export function BookingModal({ professional, onClose, onBooked }) {
   const isNurse = professional.role === "nurse";
   const options = isNurse ? services.nurse : services.doctor;
   const [step, setStep] = useState(1);
   const [visitType, setVisitType] = useState(isNurse ? "home" : professional.supportsVirtual ? "virtual" : "in_person");
   const [service, setService] = useState(options[0]);
+  const [meetingPlatform, setMeetingPlatform] = useState("zoom");
   const [date, setDate] = useState(today());
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
@@ -48,7 +50,19 @@ export function BookingModal({ professional, onClose, onBooked }) {
     setSubmitting(true);
     setError(null);
     try {
-      await bookingService.create({ professionalId: professional.id, visitType, service, date, time, notes });
+      const request = isNurse
+        ? { professionalId: professional.id, visitType, service, date, time, notes }
+        : {
+            providerType: "doctor",
+            providerId: professional.id,
+            mode: visitType,
+            service,
+            date,
+            time,
+            timezone,
+            ...(visitType === "virtual" ? { meetingPlatform } : {}),
+          };
+      await bookingService.create(request);
       setStep(3);
     } catch (e) {
       setError(getErrorMessage(e));
@@ -57,7 +71,7 @@ export function BookingModal({ professional, onClose, onBooked }) {
       setSubmitting(false);
     }
   }
-  const titles = { 1: "Choose your care details", 2: "Review your booking", 3: "Request sent" };
+  const titles = { 1: "Choose your care details", 2: "Review your request", 3: "Request sent" };
   const visitChoices = isNurse
     ? [{ value: "home", icon: "nurse", title: "Home visit", text: "Care at your address" }]
     : [
@@ -108,6 +122,16 @@ export function BookingModal({ professional, onClose, onBooked }) {
               ))}
             </select>
           </label>
+
+          {!isNurse && visitType === "virtual" && (
+            <label className="field-label">
+              Meeting platform
+              <select className="input" value={meetingPlatform} onChange={(e) => setMeetingPlatform(e.target.value)}>
+                <option value="zoom">Zoom</option>
+                <option value="google_meet">Google Meet</option>
+              </select>
+            </label>
+          )}
 
           <label className="field-label">
             Preferred date
@@ -160,6 +184,11 @@ export function BookingModal({ professional, onClose, onBooked }) {
                 <p className="text-sm text-muted">
                   {visitLabel[visitType]} · {service}
                 </p>
+                {!isNurse && visitType === "virtual" && (
+                  <p className="text-xs text-muted">
+                    {meetingPlatform === "zoom" ? "Zoom" : "Google Meet"}
+                  </p>
+                )}
               </div>
               <strong className="text-lg">{money(professional.feeCents)}</strong>
             </div>
@@ -189,7 +218,10 @@ export function BookingModal({ professional, onClose, onBooked }) {
           </span>
           <h3 className="text-lg font-bold">Your booking request has been sent</h3>
           <p className="text-sm text-muted">
-            {professional.fullName} has been asked to confirm {date} at {time}. No payment has been captured yet.
+            {isNurse
+              ? `${professional.fullName} has been asked to confirm ${date} at ${time}.`
+              : `Your request was sent directly to ${professional.fullName}. They must be online and accepting requests to respond.`}
+            {" "}No payment has been captured yet.
           </p>
           <StatusBadge status="pending" />
           <button className="btn-primary mt-2 w-full" onClick={onBooked}>

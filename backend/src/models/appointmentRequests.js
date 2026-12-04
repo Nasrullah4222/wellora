@@ -3,17 +3,29 @@ import { likeEscape } from "../utils/helpers.js";
 
 const DEGREE_KM = 111.045;
 
+function normalizedSpecialty(value) {
+  return String(value).trim().toLowerCase().replace(/(?:ist|y)$/, "");
+}
+
+function specialtyMatches(specialty, service) {
+  if (!specialty) return false;
+  return String(specialty).toLowerCase().includes(String(service).toLowerCase()) ||
+    normalizedSpecialty(specialty) === normalizedSpecialty(service);
+}
+
 export async function findMatchingProviders(conn, { role, service, mode, latitude, longitude, radiusKm, locationMaxAgeMinutes }) {
   const isDoctor = role === "doctor";
   const specialtyJoin = isDoctor ? "JOIN Doctors profile ON profile.user_id = u.user_id" : "JOIN Nurses profile ON profile.user_id = u.user_id";
   const specialtyColumn = isDoctor ? "profile.specialization" : "profile.qualification";
-  const params = [role.toUpperCase(), `%${likeEscape(service)}%`, locationMaxAgeMinutes];
+  const params = [role.toUpperCase(), `%${likeEscape(service)}%`, locationMaxAgeMinutes, normalizedSpecialty(service)];
   const where = [
     "u.role = $1::user_role",
     "COALESCE(ls.is_online, false) = true",
     "COALESCE(ls.is_available, false) = true",
-    "ls.updated_at >= NOW() - make_interval(mins => $3::integer)",
-    isDoctor ? `${specialtyColumn} ILIKE $2` : "$2::text IS NOT NULL",
+    mode === "virtual" ? "ls.updated_at >= NOW() - make_interval(mins => $3::integer)" : "TRUE",
+    isDoctor
+      ? `(${specialtyColumn} ILIKE $2 OR regexp_replace(lower(${specialtyColumn}), '(ist|y)$', '') = $4)`
+      : "$2::text IS NOT NULL",
   ];
 
   if (mode === "home") {
@@ -23,11 +35,10 @@ export async function findMatchingProviders(conn, { role, service, mode, latitud
     where.push(
       "ls.last_location_update >= NOW() - make_interval(mins => $3::integer)",
       "ls.latitude IS NOT NULL AND ls.longitude IS NOT NULL",
-      "ls.latitude BETWEEN $4::numeric - $6::numeric AND $4::numeric + $6::numeric",
-      "ls.longitude BETWEEN $5::numeric - $7::numeric AND $5::numeric + $7::numeric",
+      "ls.latitude BETWEEN $5::numeric - $7::numeric AND $5::numeric + $7::numeric",
+      "ls.longitude BETWEEN $6::numeric - $8::numeric AND $6::numeric + $8::numeric",
     );
   }
-
   const rows = await query(
     `SELECT u.user_id AS id, u.user_name AS name, u.role,
             ${specialtyColumn} AS specialty, ls.latitude, ls.longitude, ls.last_location_update
@@ -56,6 +67,90 @@ export async function findMatchingProviders(conn, { role, service, mode, latitud
     .sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
+export async function getProviderMatchingFunnel(conn, {
+  role,
+  service,
+  mode,
+  latitude,
+  longitude,
+  radiusKm,
+  locationMaxAgeMinutes,
+  scheduledAt,
+  durationMinutes,
+}) {
+  const rows = await query(
+    `SELECT u.user_id, u.role, d.user_id IS NOT NULL AS has_doctor_profile,
+            n.user_id IS NOT NULL AS has_nurse_profile, d.specialization, n.qualification,
+            ls.is_online, ls.is_available, ls.latitude, ls.longitude,
+            ls.last_location_update, ls.updated_at
+       FROM users u
+       LEFT JOIN doctors d ON d.user_id = u.user_id
+       LEFT JOIN nurses n ON n.user_id = u.user_id
+       LEFT JOIN user_live_status ls ON ls.user_id = u.user_id
+      WHERE u.role IN ('DOCTOR', 'NURSE')`,
+    [],
+    conn,
+  );
+  const roleRows = rows.filter((row) => row.role.toLowerCase() === role);
+  const serviceRows = role === "doctor"
+    ? roleRows.filter((row) => row.has_doctor_profile && specialtyMatches(row.specialization, service))
+    : roleRows.filter((row) => row.has_nurse_profile);
+  const onlineRows = serviceRows.filter((row) => row.is_online === true);
+  const availableRows = onlineRows.filter((row) => row.is_available === true);
+  const freshRows = availableRows.filter((row) => {
+    const updatedAt = mode === "home" ? row.last_location_update : row.updated_at;
+    return updatedAt != null && Date.now() - new Date(updatedAt).getTime() <= locationMaxAgeMinutes * 60_000 &&
+      (mode !== "home" || (row.latitude != null && row.longitude != null));
+  });
+  let boxRows = freshRows;
+  let radiusRows = freshRows;
+  if (mode === "home") {
+    const latDelta = radiusKm / DEGREE_KM;
+    const lonDelta = Math.min(180, radiusKm / (DEGREE_KM * Math.max(Math.cos((latitude * Math.PI) / 180), 0.01)));
+    boxRows = freshRows.filter((row) =>
+      Math.abs(Number(row.latitude) - latitude) <= latDelta &&
+      Math.abs(Number(row.longitude) - longitude) <= lonDelta);
+    radiusRows = boxRows.filter((row) => isWithinServiceRadius(
+      latitude,
+      longitude,
+      Number(row.latitude),
+      Number(row.longitude),
+      radiusKm,
+    ));
+  }
+
+  const scheduleRows = [];
+  for (const row of radiusRows) {
+    if (await isProviderScheduled(conn, {
+      providerId: row.user_id,
+      scheduledAt,
+      durationMinutes,
+      mode,
+    })) scheduleRows.push(row);
+  }
+  const conflictFreeRows = [];
+  for (const row of scheduleRows) {
+    if (!(await hasScheduleConflict(conn, {
+      providerId: row.user_id,
+      scheduledAt,
+      durationMinutes,
+    }))) conflictFreeRows.push(row);
+  }
+  return {
+    doctors: rows.filter((row) => row.role === "DOCTOR").length,
+    nurses: rows.filter((row) => row.role === "NURSE").length,
+    serviceMatched: serviceRows.length,
+    online: onlineRows.length,
+    available: availableRows.length,
+    freshLocation: freshRows.length,
+    inBoundingBox: boxRows.length,
+    withinRadius: radiusRows.length,
+    schedulePassing: scheduleRows.length,
+    conflictFree: conflictFreeRows.length,
+    final: conflictFreeRows.length,
+  };
+}
+
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const radians = (degrees) => (degrees * Math.PI) / 180;
   const dLat = radians(lat2 - lat1);
@@ -75,13 +170,14 @@ export function isScheduleEligible(hasConfiguredSchedule, hasMatchingSlot) {
 }
 
 export async function isProviderScheduled(conn, { providerId, scheduledAt, durationMinutes, mode }) {
+  const scheduleMode = mode === "in_person" ? "virtual" : mode;
   const rows = await query(
     `SELECT
        EXISTS (
          SELECT 1
            FROM provider_availability configured
           WHERE configured.provider_id = $1
-            AND configured.service_mode = $4
+            AND (configured.service_mode = $4 OR $4 = 'HOME')
             AND configured.is_active = true
        ) AS has_configured_schedule,
        EXISTS (
@@ -100,7 +196,7 @@ export async function isProviderScheduled(conn, { providerId, scheduledAt, durat
               av.slot_interval_minutes * 60
             ) = 0
        ) AS has_matching_slot`,
-    [providerId, scheduledAt, durationMinutes, mode.toUpperCase()],
+    [providerId, scheduledAt, durationMinutes, scheduleMode.toUpperCase()],
     conn,
   );
   const schedule = rows[0];

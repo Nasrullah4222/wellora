@@ -60,6 +60,8 @@ export function professionalView(u) {
     rating: Number((p.rating ?? 0).toFixed(2)),
     reviewCount: p.reviewCount ?? 0,
     supportsVirtual: p.supportsVirtual ?? false,
+    accepting: Boolean(p.accepting),
+    online: Boolean(p.online),
   };
 }
 

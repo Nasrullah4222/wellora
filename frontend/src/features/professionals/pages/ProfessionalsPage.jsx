@@ -57,8 +57,9 @@ export default function ProfessionalsPage({ role }) {
           professional={selected}
           onClose={() => setSelected(null)}
           onBooked={() => {
+            const name = selected.fullName;
             setSelected(null);
-            notify("Booking request sent successfully");
+            notify(`Appointment request sent to ${name}.`);
             navigate("/appointments");
           }}
         />

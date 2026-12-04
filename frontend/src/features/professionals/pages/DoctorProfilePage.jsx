@@ -20,6 +20,7 @@ export default function DoctorProfilePage() {
   const [booking, setBooking] = useState(false);
   const { notify } = useToast();
   const navigate = useNavigate();
+  const canRequest = Boolean(data?.online && data?.accepting);
 
   if (loading && !data) return <Spinner />;
   if (error || !data) return <ErrorState message={error ?? "Doctor profile not found."} onRetry={reload} />;
@@ -65,8 +66,11 @@ export default function DoctorProfilePage() {
               <strong className="text-xl text-navy">{money(data.feeCents)}</strong>
               <span className="ml-1 text-xs text-muted">/ consult</span>
             </div>
-            <button className="btn-primary" onClick={() => setBooking(true)}>
-              Book appointment
+            <p className={`text-xs font-semibold ${canRequest ? "text-green" : "text-muted"}`}>
+              {canRequest ? "Currently receiving requests" : "Not currently receiving requests"}
+            </p>
+            <button className="btn-primary" disabled={!canRequest} onClick={() => setBooking(true)}>
+              {canRequest ? "Request appointment" : "Not accepting requests"}
             </button>
           </div>
         </div>
@@ -110,7 +114,7 @@ export default function DoctorProfilePage() {
           onClose={() => setBooking(false)}
           onBooked={() => {
             setBooking(false);
-            notify("Booking request sent successfully");
+            notify(`Appointment request sent to ${data.fullName}.`);
             navigate("/appointments");
           }}
         />

@@ -31,6 +31,7 @@ const USER_SELECT = `
          d.specialization, d.qualification AS doctor_qualification, d.medical_license,
          n.qualification AS nurse_qualification, n.experience_years, n.nursing_license,
          COALESCE(ls.is_available, false) AS is_available,
+         COALESCE(ls.is_online, false) AS is_online,
          ad.admin_level, ad.can_create, ad.can_read, ad.can_update, ad.can_delete, ad.is_active AS admin_active,
          (SELECT AVG(r.rating) FROM Ratings r JOIN Appointments a ON a.appointment_id = r.appointment_id
            WHERE a.provider_id = u.user_id) AS avg_rating,
@@ -84,6 +85,7 @@ function mapUser(r) {
       feeCents: feeCentsForRole(role),
       supportsVirtual: isDoctor,
       accepting: Boolean(r.is_available),
+      online: Boolean(r.is_online),
       rating: Number(r.avg_rating ?? 0),
       reviewCount: Number(r.review_count ?? 0),
       license: (isDoctor ? r.medical_license : r.nursing_license) ?? "",

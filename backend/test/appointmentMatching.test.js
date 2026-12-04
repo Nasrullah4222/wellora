@@ -34,6 +34,43 @@ test("virtual doctor request requires a selected meeting platform", () => {
   assert.equal(result.success, false);
 });
 
+test("direct in-person doctor requests require an explicitly selected doctor", () => {
+  const result = requestSchema.safeParse({
+    providerType: "doctor",
+    providerId: 12,
+    mode: "in_person",
+    service: "New health concern",
+    date: "2030-01-03",
+    time: "10:00",
+  });
+  assert.equal(result.success, true);
+
+  const invalidProvider = requestSchema.safeParse({
+    providerType: "doctor",
+    providerId: 0,
+    mode: "in_person",
+    service: "New health concern",
+    date: "2030-01-03",
+    time: "10:00",
+  });
+  assert.equal(invalidProvider.success, false);
+});
+
+test("only doctors can be selected as direct appointment recipients", () => {
+  const result = requestSchema.safeParse({
+    providerType: "nurse",
+    providerId: 12,
+    mode: "home",
+    service: "Wound care",
+    date: "2030-01-03",
+    time: "10:00",
+    serviceAddress: "1 Test Street",
+    serviceLatitude: 23.8,
+    serviceLongitude: 90.4,
+  });
+  assert.equal(result.success, false);
+});
+
 test("appointment local times are interpreted in the submitted timezone", () => {
   const scheduledAt = parseLocal("2026-12-03", "11:30", "Asia/Dhaka");
   assert.equal(scheduledAt.toISO(), "2026-12-03T11:30:00.000+06:00");
@@ -69,6 +106,12 @@ test("Haversine distance returns a useful home-service distance", () => {
 test("home-service matching uses a circular radius boundary", () => {
   assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4245, 1.25), true);
   assert.equal(isWithinServiceRadius(23.8103, 90.4125, 23.8103, 90.4255, 1.25), false);
+});
+
+test("home-service matching includes a provider exactly on the radius boundary", () => {
+  const longitudeAtBoundary = (1.25 / 6371.0088) * (180 / Math.PI);
+  assert.equal(haversineKm(0, 0, 0, longitudeAtBoundary), 1.25);
+  assert.equal(isWithinServiceRadius(0, 0, 0, longitudeAtBoundary, 1.25), true);
 });
 
 test("providers without saved schedules can receive requests, while saved schedules constrain them", () => {
