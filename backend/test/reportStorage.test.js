@@ -110,4 +110,11 @@ test("report storage uses private Supabase Storage and keeps legacy local files 
     (error) => error.status === 503 && error.message.includes("without /rest/v1"),
   );
   assert.equal(requests.length, requestCount);
+
+  env.supabaseUrl = "https://wellora-test.supabase.co";
+  globalThis.fetch = async () => new Response(null, { status: 403 });
+  await assert.rejects(
+    storeReportFile(legacyBytes, ".pdf", "application/pdf"),
+    (error) => error.status === 502 && error.message.includes("HTTP 403"),
+  );
 });

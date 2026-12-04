@@ -81,11 +81,13 @@ async function storageRequest(config, route, filePath, options = {}) {
 
   if (response.status === 404 && options.allowMissing) return null;
   if (!response.ok) {
+    console.error(`Supabase report storage returned HTTP ${response.status}`);
+    const isUpload = options.method === "POST";
     throw new ApiError(
-      response.status === 404 ? 404 : 502,
-      response.status === 404
+      response.status === 404 && !isUpload ? 404 : 502,
+      response.status === 404 && !isUpload
         ? "the selected report file is no longer available"
-        : "report storage could not complete the request",
+        : `report storage could not complete the request (HTTP ${response.status})`,
     );
   }
   return response;
