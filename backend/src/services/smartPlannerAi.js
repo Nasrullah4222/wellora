@@ -4,6 +4,14 @@ import { ApiError } from "../utils/ApiError.js";
 
 const categories = ["nutrition", "physical_activity", "hydration", "sleep", "mental_wellness"];
 
+function huggingFaceErrorMessage(status) {
+  if (status === 401) return "Hugging Face rejected the configured token. Check its Inference Providers permission.";
+  if (status === 403) return "Hugging Face denied access to this model. Check the Gemma license and token permissions.";
+  if (status === 402 || status === 429) return "Hugging Face inference has no available credits or is rate-limited.";
+  if (status === 400 || status === 404) return "Hugging Face rejected the configured model or request. Check HUGGINGFACE_MODEL and provider support.";
+  return "Hugging Face could not complete this request. Please try again later.";
+}
+
 const recommendationSchema = z.object({
   category: z.enum(categories),
   text: z.string().trim().min(5).max(500),
@@ -79,7 +87,10 @@ async function huggingFaceJson(system, user, schema, maxTokens) {
       }),
     });
 
-    if (!response.ok) throw new ApiError(502, "Hugging Face could not complete this request. Please try again later.");
+    if (!response.ok) {
+      console.error("Hugging Face inference request failed", { status: response.status, model: env.huggingFaceModel });
+      throw new ApiError(502, huggingFaceErrorMessage(response.status));
+    }
     const payload = await response.json();
     const content = payload.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new ApiError(502, "Hugging Face returned an empty response. Please try again.");

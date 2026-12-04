@@ -47,3 +47,29 @@ test("report analysis uses the configured Hugging Face model and validates its r
   assert.match(requestBody.messages[1].content, /Reviewed report findings/);
   assert.deepEqual(result, resultPayload);
 });
+
+test("report analysis explains common Hugging Face authentication, billing, and model errors", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalConsoleError = console.error;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
+  });
+  console.error = () => {};
+
+  const failures = [
+    [401, /token.*Inference Providers permission/i],
+    [403, /Gemma license.*token permissions/i],
+    [402, /credits or is rate-limited/i],
+    [429, /credits or is rate-limited/i],
+    [400, /HUGGINGFACE_MODEL and provider support/i],
+  ];
+
+  for (const [status, message] of failures) {
+    globalThis.fetch = async () => new Response("upstream error", { status });
+    await assert.rejects(analyzeReport("Reviewed report findings."), (error) => {
+      assert.match(error.message, message);
+      return true;
+    });
+  }
+});

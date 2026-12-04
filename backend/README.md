@@ -121,11 +121,15 @@ src/views/index.js       JSON shapes the React app consumes
 
 ## Patient Smart Planner
 
-The patient-only Smart Planner lets a patient select a report uploaded by a doctor or nurse, review an AI-assisted summary, and optionally generate a seven-day wellness plan. Apply [`database/migrations/004_smart_planner.sql`](./database/migrations/004_smart_planner.sql) after the earlier migrations before deploying the feature. Set `WELLORA_AI` to a Hugging Face access token with Inference Providers access on the backend only; `HUGGINGFACE_MODEL` defaults to `google/gemma-3-27b-it`. Hugging Face Inference Providers may require available provider credits. Never add the token to frontend environment variables.
+The patient-only Smart Planner lets a patient select a report uploaded by a doctor or nurse, review an AI-assisted summary, and optionally generate a seven-day wellness plan. Apply [`database/migrations/004_smart_planner.sql`](./database/migrations/004_smart_planner.sql) after the earlier migrations before deploying the feature. Set `WELLORA_AI` to a fine-grained Hugging Face token with **Make calls to Inference Providers** permission on the backend only; accept the Gemma license on Hugging Face. `HUGGINGFACE_MODEL` defaults to `google/gemma-3-27b-it`. Hugging Face Inference Providers may require available provider credits. Never add the token to frontend environment variables.
 
 The report preview uses local PDF text extraction and English OCR for scanned PDFs and images. Report file bytes are not sent to Hugging Face. The patient can edit the extracted text and must explicitly consent before the backend sends it for analysis. Automatic identifier redaction is limited and may miss details, so the patient should review the text. If they request a plan, their saved health-profile fields and the structured analysis summary/findings are sent for personalization after limited identifier redaction. OCR language data is downloaded from jsDelivr on first use; the backend needs outbound network access to that host and the Hugging Face Inference Providers router.
 
 Analysis results, generated plan versions, task completion, and one daily feeling per plan day are saved in PostgreSQL. The API validates the model's JSON before saving it. The output is general wellness education, not a diagnosis or substitute for care; the UI directs patients to discuss concerns with a clinician.
+
+### Persistent report files on Render
+
+PostgreSQL stores report metadata, but the report bytes are stored under `UPLOAD_DIR`. Render's service filesystem is ephemeral unless a persistent disk is attached, so files can disappear after a restart or deploy while their database rows remain. Attach a persistent disk to the backend service with mount path `/var/data`, then set `UPLOAD_DIR=/var/data/uploads`. Render persistent disks require a paid service and are limited to a single service instance. Files already missing from the filesystem cannot be recovered by attaching a disk; restore them from a backup or upload them again.
 
 Use the isolated test database and credentials before running the appointment lifecycle smoke script. It writes appointments, payments, provider presence, and schedules.
 
