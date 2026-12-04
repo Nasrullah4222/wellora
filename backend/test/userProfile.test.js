@@ -10,7 +10,6 @@ test("profile updates may omit optional patient health details", () => {
 test("patient health profile accepts nullable measurements and trims text fields", () => {
   const result = profileSchema.safeParse({
     fullName: "Taylor Patient",
-    licenseNumber: "",
     healthProfile: {
       heightCm: null,
       weightKg: 68.25,
@@ -22,7 +21,6 @@ test("patient health profile accepts nullable measurements and trims text fields
   });
 
   assert.equal(result.success, true);
-  assert.equal(result.data.licenseNumber, undefined);
   assert.equal(result.data.healthProfile.heightCm, null);
   assert.equal(result.data.healthProfile.dietaryPreferences, "Vegetarian");
   assert.equal(result.data.healthProfile.activityLevel, "Moderate");

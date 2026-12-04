@@ -5,7 +5,6 @@ export const navigation = {
     { label: "Book an appointment", to: "/book", icon: "calendar" },
     { label: "My Appointments", to: "/appointments", icon: "calendar" },
     { label: "Medical Reports", to: "/reports", icon: "file" },
-    { label: "Smart Planner", to: "/smart-planner", icon: "sparkles" },
     { label: "Payments", to: "/payments", icon: "card" },
     { label: "Settings", to: "/settings", icon: "settings" },
   ],

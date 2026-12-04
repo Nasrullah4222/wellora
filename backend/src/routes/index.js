@@ -17,7 +17,6 @@ import * as dashboard from "../controllers/dashboardController.js";
 import * as payments from "../controllers/paymentController.js";
 import * as pros from "../controllers/professionalController.js";
 import * as reports from "../controllers/reportController.js";
-import * as smartPlanner from "../controllers/smartPlannerController.js";
 import * as users from "../controllers/userController.js";
 
 const router = Router();
@@ -64,16 +63,7 @@ router.put("/providers/availability/status", PROVIDER_ROLES, validate(appointmen
 // Reports
 router.get("/reports", CARE_ROLES, reports.list);
 router.get("/reports/:id/download", CARE_ROLES, reports.download);
-router.delete("/reports/:id", requireRoles(DOCTOR), reports.remove);
 router.post("/reports", requireRoles(DOCTOR, NURSE), uploadSingleFile, reports.upload);
-
-// Patient-only Smart Planner; the report must belong to the authenticated patient.
-router.get("/smart-planner", requireRoles(PATIENT), smartPlanner.history);
-router.post("/smart-planner/reports/:reportId/preview", requireRoles(PATIENT), rateLimit({ limit: 5, keyPrefix: "planner-preview" }), smartPlanner.previewReport);
-router.post("/smart-planner/reports/:reportId/analyze", requireRoles(PATIENT), rateLimit({ limit: 3, keyPrefix: "planner-analysis" }), smartPlanner.analyze);
-router.post("/smart-planner/analyses/:analysisId/plans", requireRoles(PATIENT), rateLimit({ limit: 3, keyPrefix: "planner-plan" }), smartPlanner.generatePlan);
-router.patch("/smart-planner/plans/:planId/tasks/:taskId", requireRoles(PATIENT), smartPlanner.setTaskCompletion);
-router.put("/smart-planner/plans/:planId/reflections/:day", requireRoles(PATIENT), smartPlanner.reflect);
 
 // Payments & patients
 router.get("/payments", CARE_ROLES, payments.list);

@@ -23,10 +23,7 @@ export const profileSchema = z.object({
   feeCents: z.number().int().min(0).max(1_000_000).default(0), // no fee column: ignored
   supportsVirtual: z.boolean().optional(), // doctors are always virtual-capable: ignored
   accepting: z.boolean().optional(),
-  licenseNumber: z.union([
-    z.string().trim().min(3).max(100),
-    z.literal("").transform(() => undefined),
-  ]).optional(),
+  licenseNumber: z.string().trim().min(3).max(100).optional(),
   healthProfile: z.object({
     heightCm: z.number().min(0).max(999.99).nullable(),
     weightKg: z.number().min(0).max(999.99).nullable(),

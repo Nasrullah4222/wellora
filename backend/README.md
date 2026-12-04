@@ -20,10 +20,9 @@ and set `DB_SSL_CA` to its PEM contents. Certificate verification remains enable
 
 For an existing Supabase database, do not run the schema creation script. Review and manually apply
 [`database/migrations/001_broadcast_appointments.sql`](./database/migrations/001_broadcast_appointments.sql)
-then [`database/migrations/002_service_duration.sql`](./database/migrations/002_service_duration.sql),
-[`database/migrations/003_patient_health_profiles.sql`](./database/migrations/003_patient_health_profiles.sql),
-and [`database/migrations/004_smart_planner.sql`](./database/migrations/004_smart_planner.sql) after taking a backup.
-Startup checks that required tables and columns exist; it never runs migrations automatically.
+and then [`database/migrations/002_service_duration.sql`](./database/migrations/002_service_duration.sql)
+after taking a backup. Startup checks that `appointment_recipients`, `provider_availability`, and
+`services.duration_minutes` exist; it never runs migrations automatically.
 
 `SEED_DEMO_DATA=true` fills an empty `Users` table with demo accounts (password `Password123!`):
 olivia@example.com (patient), ethan.williams@example.com (doctor), ava.thompson@example.com (nurse),
@@ -91,7 +90,7 @@ src/views/index.js       JSON shapes the React app consumes
 * **License numbers** — required by `Doctors` / `Nurses`; if sign-up doesn't send one a placeholder `UNVERIFIED-XXXXXX` is stored and the professional can replace it in Settings.
 
 ### Tables not used by any endpoint yet
-`Plan_Progress`, `Prescriptions`,
+`AI_Analyses`, `AI_Recommendations`, `Patient_Health_Profiles`, `AI_Plans`, `Plan_Progress`, `Prescriptions`,
 `Prescription_Items`, `Medicine_Reminders`, `Notifications` (the current UI has no screens for them).
 
 ## Broadcast appointment workflow
@@ -118,16 +117,6 @@ src/views/index.js       JSON shapes the React app consumes
 | GET/PUT | `/providers/availability` | doctor, nurse | Read/update weekly working intervals and modes |
 | PUT | `/providers/location` | doctor, nurse | Update private live location |
 | PUT | `/providers/availability/status` | doctor, nurse | Toggle online/available state |
-
-## Patient Smart Planner
-
-The patient-only Smart Planner turns a selected report into an AI-assisted summary and an optional seven-day wellness plan. Apply [`database/migrations/004_smart_planner.sql`](./database/migrations/004_smart_planner.sql) after the earlier migrations before deploying the feature. Set `GROQ_API_KEY` on the backend only; `GROQ_MODEL` defaults to `qwen/qwen3.8-27b`. Never add the key to frontend environment variables.
-
-Reports should be stored in a **private** Supabase Storage bucket. Create the `medical-reports` bucket (or set `SUPABASE_REPORTS_BUCKET` to your bucket name), then configure `SUPABASE_URL` using the Supabase project URL (not the PostgreSQL connection URL) and `SUPABASE_SERVICE_ROLE_KEY` in the backend environment only. The key can be the legacy `service_role` JWT or the newer `sb_secret_` key; never expose it to the frontend. Local development falls back to `UPLOAD_DIR`; production report uploads return an error until Supabase Storage is configured. Existing local files remain readable on the same persistent disk, but files already lost during a redeploy must be uploaded again.
-
-The report preview uses local PDF text extraction and English OCR for scanned PDFs and images. Report file bytes are not sent to Groq. The patient can edit the extracted text and must explicitly consent before the backend sends it for analysis. Automatic identifier redaction is limited and may miss details, so the patient should review the text. If they request a plan, their saved health-profile fields and the structured analysis summary/findings are sent for personalization after limited identifier redaction. OCR language data is downloaded from jsDelivr on first use; the backend needs outbound network access to that host and Groq.
-
-Analysis results, generated plan versions, task completion, and one daily feeling per plan day are saved in PostgreSQL. The API validates Groq's JSON before saving it. The output is general wellness education, not a diagnosis or substitute for care; the UI directs patients to discuss concerns with a clinician.
 
 Use the isolated test database and credentials before running the appointment lifecycle smoke script. It writes appointments, payments, provider presence, and schedules.
 

@@ -14,7 +14,6 @@ export const reportService = {
     form.append("file", file);
     return unwrap(api.post("/reports", form));
   },
-  delete: (reportId) => unwrap(api.delete(`/reports/${reportId}`)),
   /** Downloads through axios so the Authorization header is sent, then triggers a browser save. */
   async download(report) {
     const res = await api.get(`/reports/${report.id}/download`, { responseType: "blob" });
