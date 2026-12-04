@@ -112,9 +112,20 @@ test("report storage uses private Supabase Storage and keeps legacy local files 
   assert.equal(requests.length, requestCount);
 
   env.supabaseUrl = "https://wellora-test.supabase.co";
-  globalThis.fetch = async () => new Response(null, { status: 403 });
-  await assert.rejects(
-    storeReportFile(legacyBytes, ".pdf", "application/pdf"),
-    (error) => error.status === 502 && error.message.includes("HTTP 403"),
-  );
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: "Bucket not found" }), {
+    status: 400,
+    headers: { "content-type": "application/json" },
+  });
+  const loggedErrors = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => loggedErrors.push(args.join(" "));
+  try {
+    await assert.rejects(
+      storeReportFile(legacyBytes, ".pdf", "application/pdf"),
+      (error) => error.status === 502 && error.message.includes("HTTP 400"),
+    );
+  } finally {
+    console.error = originalConsoleError;
+  }
+  assert.ok(loggedErrors.some((message) => message.includes("Bucket not found")));
 });

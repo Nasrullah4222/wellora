@@ -81,7 +81,8 @@ async function storageRequest(config, route, filePath, options = {}) {
 
   if (response.status === 404 && options.allowMissing) return null;
   if (!response.ok) {
-    console.error(`Supabase report storage returned HTTP ${response.status}`);
+    const details = (await response.clone().text()).replace(/\s+/g, " ").slice(0, 300);
+    console.error(`Supabase report storage returned HTTP ${response.status}${details ? `: ${details}` : ""}`);
     const isUpload = options.method === "POST";
     throw new ApiError(
       response.status === 404 && !isUpload ? 404 : 502,
