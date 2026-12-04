@@ -23,11 +23,17 @@ Adds `services.duration_minutes` with a 30-minute default and a 5–480 minute c
 
 Creates `patient_health_profiles` for the patient health details already defined in `database/schema.sql`. It is safe to rerun and preserves any existing rows. The application stores height, weight, dietary preferences, activity level, medical conditions, and fitness goals through the patient's own Settings form.
 
+## `004_smart_planner.sql`
+
+Extends the existing `ai_analyses` and `ai_plans` tables with validated JSON results, patient consent, analysis linkage, versioning, and idempotency. Creates task-completion and daily-reflection tables with ownership inherited through `ai_plans`. Existing analyses, plans, and plan progress are preserved.
+
+The backend also requires a server-side `GROQ_API_KEY`; `GROQ_MODEL` defaults to `qwen/qwen3.8-27b`. Keep credentials out of frontend variables. Local OCR uses English Tesseract data downloaded from jsDelivr on first use, so the backend needs outbound access to jsDelivr and Groq. Patients review and can edit the extracted report text, then explicitly consent before it is sent to Groq. Automatic identifier redaction may miss details.
+
 ## Applying in Supabase
 
 1. Take a Supabase backup and verify that the target project is the database used by the backend.
 2. Compare the current `public` schema to the assumptions above. These migrations are designed for the inspected legacy schema, not a substitute for that comparison.
-3. Open Supabase **SQL Editor** and run the complete `001_broadcast_appointments.sql`, then `002_service_duration.sql`, then `003_patient_health_profiles.sql`. Keep each file's `BEGIN` and `COMMIT`; neither migration runs automatically at application startup.
+3. Open Supabase **SQL Editor** and run the complete `001_broadcast_appointments.sql`, then `002_service_duration.sql`, `003_patient_health_profiles.sql`, and `004_smart_planner.sql`. Keep each file's `BEGIN` and `COMMIT`; neither migration runs automatically at application startup.
 4. Confirm each transaction succeeds. If one fails, PostgreSQL rolls it back; inspect the error and actual schema before adapting it.
 
 ## Verification
@@ -40,6 +46,8 @@ Verify that:
 - `appointments.meeting_platform` and `appointments.meeting_link` exist.
 - `services.duration_minutes` exists with a default of 30.
 - `patient_health_profiles` exists and references `patients(user_id)` with `ON DELETE CASCADE`.
+- `ai_analyses.analysis_data` and `ai_plans.analysis_id`/`plan_data` exist.
+- `wellness_plan_tasks` and `wellness_daily_reflections` exist and reference `ai_plans`.
 - `notifications.appointment_id` is nullable and its foreign key uses `ON DELETE SET NULL`.
 - Existing appointment, payment, notification, and medicine reminder row counts are unchanged.
 

@@ -17,6 +17,7 @@ const AppointmentBookingPage = lazy(() => import("@/features/appointments/pages/
 const ProfessionalsPage = lazy(() => import("@/features/professionals/pages/ProfessionalsPage"));
 const DoctorProfilePage = lazy(() => import("@/features/professionals/pages/DoctorProfilePage"));
 const ReportsPage = lazy(() => import("@/features/reports/pages/ReportsPage"));
+const SmartPlannerPage = lazy(() => import("@/features/smartPlanner/pages/SmartPlannerPage"));
 const PatientsPage = lazy(() => import("@/features/reports/pages/PatientsPage"));
 const PaymentsPage = lazy(() => import("@/features/payments/pages/PaymentsPage"));
 const SettingsPage = lazy(() => import("@/features/profile/pages/SettingsPage"));
@@ -81,6 +82,14 @@ export default function AppRoutes() {
             element={
               <RequireRole roles={CARE_ROLES}>
                 <ReportsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/smart-planner"
+            element={
+              <RequireRole roles={["patient"]}>
+                <SmartPlannerPage />
               </RequireRole>
             }
           />
