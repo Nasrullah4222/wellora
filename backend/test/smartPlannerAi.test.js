@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-process.env.WELLORA_AI = "hf_test_token";
-process.env.HUGGINGFACE_MODEL = "google/gemma-3-27b-it";
+process.env.GEMINI_API = "test-gemini-api-key";
+process.env.GEMINI_MODEL = "gemini-3.8-flash";
 
 const { analyzeReport } = await import("../src/services/smartPlannerAi.js");
 
-test("report analysis uses the configured Hugging Face model and validates its response", async (t) => {
+test("report analysis calls the configured Gemini model and validates its response", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = originalFetch;
@@ -30,7 +30,10 @@ test("report analysis uses the configured Hugging Face model and validates its r
     requestUrl = url;
     requestOptions = options;
     return new Response(JSON.stringify({
-      choices: [{ message: { content: JSON.stringify(resultPayload) } }],
+      candidates: [{ content: { parts: [
+        { text: "Internal reasoning should not reach the application.", thought: true },
+        { text: JSON.stringify(resultPayload) },
+      ] } }],
     }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -39,16 +42,17 @@ test("report analysis uses the configured Hugging Face model and validates its r
 
   const result = await analyzeReport("Reviewed report findings.");
 
-  assert.equal(requestUrl, "https://router.huggingface.co/v1/chat/completions");
-  assert.equal(requestOptions.headers.Authorization, "Bearer hf_test_token");
+  assert.equal(requestUrl, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
+  assert.equal(requestOptions.headers["x-goog-api-key"], "test-gemini-api-key");
   const requestBody = JSON.parse(requestOptions.body);
-  assert.equal(requestBody.model, "google/gemma-3-27b-it");
-  assert.deepEqual(requestBody.response_format, { type: "json_object" });
-  assert.match(requestBody.messages[1].content, /Reviewed report findings/);
+  assert.equal(requestBody.generationConfig.maxOutputTokens, 2200);
+  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
+  assert.match(requestBody.systemInstruction.parts[0].text, /not a clinician/);
+  assert.match(requestBody.contents[0].parts[0].text, /Reviewed report findings/);
   assert.deepEqual(result, resultPayload);
 });
 
-test("report analysis explains common Hugging Face authentication, billing, and model errors", async (t) => {
+test("report analysis explains common Gemini authentication, quota, and model errors", async (t) => {
   const originalFetch = globalThis.fetch;
   const originalConsoleError = console.error;
   t.after(() => {
@@ -58,11 +62,11 @@ test("report analysis explains common Hugging Face authentication, billing, and 
   console.error = () => {};
 
   const failures = [
-    [401, /token.*Inference Providers permission/i],
-    [403, /Gemma license.*token permissions/i],
-    [402, /credits or is rate-limited/i],
-    [429, /credits or is rate-limited/i],
-    [400, /HUGGINGFACE_MODEL and provider support/i],
+    [401, /Gemini rejected the configured API key/i],
+    [403, /Gemini rejected the configured API key/i],
+    [429, /Gemini API quota or rate limit/i],
+    [400, /Check GEMINI_API and GEMINI_MODEL/i],
+    [404, /Check GEMINI_API and GEMINI_MODEL/i],
   ];
 
   for (const [status, message] of failures) {

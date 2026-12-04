@@ -27,7 +27,7 @@ Creates `patient_health_profiles` for the patient health details already defined
 
 Extends the existing `ai_analyses` and `ai_plans` tables with validated JSON results, patient consent, analysis linkage, versioning, and idempotency. Creates task-completion and daily-reflection tables with ownership inherited through `ai_plans`. Existing analyses, plans, and plan progress are preserved.
 
-The backend also requires a server-side fine-grained Hugging Face token in `WELLORA_AI` with **Make calls to Inference Providers** permission; accept the Gemma license before using the default `HUGGINGFACE_MODEL` (`google/gemma-3-27b-it`). Provider credits may be required. Keep credentials out of frontend variables. Local OCR uses English Tesseract data downloaded from jsDelivr on first use, so the backend needs outbound access to jsDelivr and the Hugging Face Inference Providers router. Patients review and can edit the extracted report text, then explicitly consent before it is sent for analysis. Automatic identifier redaction may miss details.
+The backend also requires a server-side Google Gemini API key in `GEMINI_API`; `GEMINI_MODEL` defaults to `gemini-3.8-flash`. Keep credentials out of frontend variables. Local OCR uses English Tesseract data downloaded from jsDelivr on first use, so the backend needs outbound access to jsDelivr and the Gemini API. Patients review and can edit the extracted report text, then explicitly consent before it is sent for analysis. Automatic identifier redaction may miss details.
 
 ## Applying in Supabase
 
