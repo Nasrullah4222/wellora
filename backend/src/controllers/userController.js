@@ -1,7 +1,7 @@
 /*
  * @feature: User Profile Controller
- * @description: Settings page (update own profile) and the professional's patient
- *               list used by the "Patients" screen and the report-upload form.
+ * @description: Settings page (update own profile and patient health details) and
+ *               the professional's patient list used by the Patients and report forms.
  */
 import { z } from "zod";
 import { transaction } from "../config/database.js";
@@ -24,13 +24,20 @@ export const profileSchema = z.object({
   supportsVirtual: z.boolean().optional(), // doctors are always virtual-capable: ignored
   accepting: z.boolean().optional(),
   licenseNumber: z.string().trim().min(3).max(100).optional(),
+  healthProfile: z.object({
+    heightCm: z.number().min(0).max(999.99).nullable(),
+    weightKg: z.number().min(0).max(999.99).nullable(),
+    dietaryPreferences: z.string().trim(),
+    activityLevel: z.string().trim().max(50),
+    medicalConditions: z.string().trim(),
+    fitnessGoals: z.string().trim(),
+  }).optional(),
 });
 
 /*
  * @feature: Update Own Profile
- * @description: PUT /users/me. Updates Users plus the role table (Patients.address,
- *               Doctors.specialization/qualification, Nurses.qualification/experience_years)
- *               and, for professionals, User_Live_Status.is_available ("accepting bookings").
+ * @description: PUT /users/me. Updates Users plus role-specific details, including patient
+ *               address and health profile, and professional booking availability.
  */
 export const updateMe = asyncHandler(async (req, res) => {
   const { id, role } = req.user;

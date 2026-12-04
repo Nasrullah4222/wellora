@@ -24,14 +24,35 @@ export function useProfileForm() {
     supportsVirtual: user?.supportsVirtual ?? false,
     accepting: user?.accepting ?? true,
     licenseNumber: user?.licenseNumber ?? "",
+    healthProfile: {
+      heightCm: user?.healthProfile?.heightCm ?? "",
+      weightKg: user?.healthProfile?.weightKg ?? "",
+      dietaryPreferences: user?.healthProfile?.dietaryPreferences ?? "",
+      activityLevel: user?.healthProfile?.activityLevel ?? "",
+      medicalConditions: user?.healthProfile?.medicalConditions ?? "",
+      fitnessGoals: user?.healthProfile?.fitnessGoals ?? "",
+    },
   }));
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const setHealth = (key, value) => setForm((f) => ({ ...f, healthProfile: { ...f.healthProfile, [key]: value } }));
   async function save(e) {
     e.preventDefault();
     setSaving(true);
     try {
-      const { feeDollars, ...rest } = form;
-      const updated = await profileService.update({ ...rest, feeCents: Math.round(feeDollars * 100) });
+      const { feeDollars, healthProfile, ...rest } = form;
+      const updated = await profileService.update({
+        ...rest,
+        ...(user?.role === "patient"
+          ? {
+              healthProfile: {
+                ...healthProfile,
+                heightCm: healthProfile.heightCm === "" ? null : Number(healthProfile.heightCm),
+                weightKg: healthProfile.weightKg === "" ? null : Number(healthProfile.weightKg),
+              },
+            }
+          : {}),
+        feeCents: Math.round(feeDollars * 100),
+      });
       setUser(updated);
       notify("Profile changes saved");
     } catch (err) {
@@ -40,5 +61,5 @@ export function useProfileForm() {
       setSaving(false);
     }
   }
-  return { form, set, save, saving };
+  return { form, set, setHealth, save, saving };
 }

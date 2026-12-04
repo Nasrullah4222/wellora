@@ -19,11 +19,15 @@ The script is transactional and uses guarded additions. It does not update or de
 
 Adds `services.duration_minutes` with a 30-minute default and a 5–480 minute check. Existing services keep working with the default, and appointment matching uses the duration for schedule and conflict checks. Apply this migration after `001_broadcast_appointments.sql`; it is safe to rerun.
 
+## `003_patient_health_profiles.sql`
+
+Creates `patient_health_profiles` for the patient health details already defined in `database/schema.sql`. It is safe to rerun and preserves any existing rows. The application stores height, weight, dietary preferences, activity level, medical conditions, and fitness goals through the patient's own Settings form.
+
 ## Applying in Supabase
 
 1. Take a Supabase backup and verify that the target project is the database used by the backend.
 2. Compare the current `public` schema to the assumptions above. These migrations are designed for the inspected legacy schema, not a substitute for that comparison.
-3. Open Supabase **SQL Editor** and run the complete `001_broadcast_appointments.sql`, then the complete `002_service_duration.sql`. Keep each file's `BEGIN` and `COMMIT`; neither migration runs automatically at application startup.
+3. Open Supabase **SQL Editor** and run the complete `001_broadcast_appointments.sql`, then `002_service_duration.sql`, then `003_patient_health_profiles.sql`. Keep each file's `BEGIN` and `COMMIT`; neither migration runs automatically at application startup.
 4. Confirm each transaction succeeds. If one fails, PostgreSQL rolls it back; inspect the error and actual schema before adapting it.
 
 ## Verification
@@ -35,6 +39,7 @@ Verify that:
 - `provider_availability` exists with its provider, weekday, time, interval, and timezone fields.
 - `appointments.meeting_platform` and `appointments.meeting_link` exist.
 - `services.duration_minutes` exists with a default of 30.
+- `patient_health_profiles` exists and references `patients(user_id)` with `ON DELETE CASCADE`.
 - `notifications.appointment_id` is nullable and its foreign key uses `ON DELETE SET NULL`.
 - Existing appointment, payment, notification, and medicine reminder row counts are unchanged.
 

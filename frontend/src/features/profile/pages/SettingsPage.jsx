@@ -11,9 +11,10 @@ import { useAuth } from "@/features/auth/hooks/AuthContext";
 import { useProfileForm } from "../hooks/useProfileForm";
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { form, set, save, saving } = useProfileForm();
+  const { form, set, setHealth, save, saving } = useProfileForm();
   if (!user) return null;
   const isPro = user.role === "doctor" || user.role === "nurse";
+  const isPatient = user.role === "patient";
   return (
     <>
       <PageHeader title="Settings" subtitle="Keep your profile and details up to date." />
@@ -38,6 +39,73 @@ export default function SettingsPage() {
               Address
               <input className="input" value={form.address} onChange={(e) => set("address", e.target.value)} />
             </label>
+          )}
+
+          {isPatient && (
+            <>
+              <h2 className="mt-2 text-lg font-bold sm:col-span-2">Health details</h2>
+              <p className="text-sm text-muted sm:col-span-2">
+                These details are saved to your private patient health profile.
+              </p>
+              <label className="field-label">
+                Height (cm)
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  max={999.99}
+                  step="0.01"
+                  value={form.healthProfile.heightCm}
+                  onChange={(e) => setHealth("heightCm", e.target.value)}
+                />
+              </label>
+              <label className="field-label">
+                Weight (kg)
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  max={999.99}
+                  step="0.01"
+                  value={form.healthProfile.weightKg}
+                  onChange={(e) => setHealth("weightKg", e.target.value)}
+                />
+              </label>
+              <label className="field-label">
+                Activity level
+                <input
+                  className="input"
+                  maxLength={50}
+                  value={form.healthProfile.activityLevel}
+                  onChange={(e) => setHealth("activityLevel", e.target.value)}
+                  placeholder="e.g. Moderately active"
+                />
+              </label>
+              <label className="field-label">
+                Dietary preferences
+                <textarea
+                  className="input min-h-20"
+                  value={form.healthProfile.dietaryPreferences}
+                  onChange={(e) => setHealth("dietaryPreferences", e.target.value)}
+                />
+              </label>
+              <label className="field-label">
+                Medical conditions
+                <textarea
+                  className="input min-h-20"
+                  value={form.healthProfile.medicalConditions}
+                  onChange={(e) => setHealth("medicalConditions", e.target.value)}
+                />
+              </label>
+              <label className="field-label">
+                Fitness goals
+                <textarea
+                  className="input min-h-20"
+                  value={form.healthProfile.fitnessGoals}
+                  onChange={(e) => setHealth("fitnessGoals", e.target.value)}
+                />
+              </label>
+            </>
           )}
 
           {isPro && (

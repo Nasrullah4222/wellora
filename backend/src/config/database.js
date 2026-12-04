@@ -85,7 +85,7 @@ export async function assertSchema() {
   const required = [
     "Users", "Patients", "Doctors", "Nurses", "Admins", "Services", "Appointments", "User_Live_Status",
     "Reports", "Payments", "Balances", "Ratings", "Service_Validations",
-    "Appointment_Recipients", "Provider_Availability",
+    "Appointment_Recipients", "Provider_Availability", "Patient_Health_Profiles",
   ];
   // PostgreSQL folds unquoted names to lower case, so Users in the SQL means the table "users".
   const rows = await query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema()");

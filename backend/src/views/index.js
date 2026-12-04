@@ -30,6 +30,7 @@ export function userView(u) {
     city: u.city,
     address: u.address,
     initials: initials(u.fullName),
+    ...(u.healthProfile && { healthProfile: u.healthProfile }),
     ...(u.admin && { admin: u.admin }),
     ...(p && {
       specialty: p.specialty,

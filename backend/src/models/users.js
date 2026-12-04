@@ -7,6 +7,7 @@
  *   API field        -> schema column
  *   fullName         -> Users.user_name
  *   address          -> Patients.address            (patients only)
+ *   healthProfile    -> Patient_Health_Profiles     (patients only)
  *   specialty        -> Doctors.specialization  /  Nurses.qualification
  *   bio              -> Doctors.qualification       (nurses have no bio column)
  *   experienceYears  -> Nurses.experience_years     (doctors have no such column -> 0)
@@ -25,6 +26,8 @@ const SPECIALTY = "COALESCE(d.specialization, n.qualification)";
 const USER_SELECT = `
   SELECT u.user_id, u.user_name, u.email, u.password_hash, u.role, u.created_at,
          pt.address AS patient_address,
+         hp.height_cm, hp.weight_kg, hp.dietary_preferences, hp.activity_level,
+         hp.medical_conditions, hp.fitness_goals,
          d.specialization, d.qualification AS doctor_qualification, d.medical_license,
          n.qualification AS nurse_qualification, n.experience_years, n.nursing_license,
          COALESCE(ls.is_available, false) AS is_available,
@@ -35,6 +38,7 @@ const USER_SELECT = `
            WHERE a.provider_id = u.user_id) AS review_count
     FROM Users u
     LEFT JOIN Patients pt ON pt.user_id = u.user_id
+    LEFT JOIN Patient_Health_Profiles hp ON hp.patient_id = u.user_id
     LEFT JOIN Doctors d ON d.user_id = u.user_id
     LEFT JOIN Nurses n ON n.user_id = u.user_id
     LEFT JOIN Admins ad ON ad.user_id = u.user_id
@@ -54,6 +58,16 @@ function mapUser(r) {
     city: "",
     address: r.patient_address ?? "",
   };
+  if (role === ROLES.PATIENT) {
+    user.healthProfile = {
+      heightCm: r.height_cm == null ? null : Number(r.height_cm),
+      weightKg: r.weight_kg == null ? null : Number(r.weight_kg),
+      dietaryPreferences: r.dietary_preferences ?? "",
+      activityLevel: r.activity_level ?? "",
+      medicalConditions: r.medical_conditions ?? "",
+      fitnessGoals: r.fitness_goals ?? "",
+    };
+  }
   if (role === ROLES.ADMIN) {
     user.admin = {
       level: r.admin_level ?? "",
@@ -141,6 +155,7 @@ export async function updateProfile(conn, userId, role, b) {
 
   if (role === ROLES.PATIENT) {
     await exec("UPDATE Patients SET address = $1 WHERE user_id = $2", [b.address || null, userId], conn);
+    if (b.healthProfile) await updatePatientHealthProfile(conn, userId, b.healthProfile);
     return;
   }
   if (!isProfessional(role)) return;
@@ -175,6 +190,32 @@ export async function updateProfile(conn, userId, role, b) {
       conn,
     );
   }
+}
+
+async function updatePatientHealthProfile(conn, patientId, profile) {
+  await exec(
+    `INSERT INTO Patient_Health_Profiles
+       (patient_id, height_cm, weight_kg, dietary_preferences, activity_level, medical_conditions, fitness_goals, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+     ON CONFLICT (patient_id) DO UPDATE SET
+       height_cm = EXCLUDED.height_cm,
+       weight_kg = EXCLUDED.weight_kg,
+       dietary_preferences = EXCLUDED.dietary_preferences,
+       activity_level = EXCLUDED.activity_level,
+       medical_conditions = EXCLUDED.medical_conditions,
+       fitness_goals = EXCLUDED.fitness_goals,
+       updated_at = NOW()`,
+    [
+      patientId,
+      profile.heightCm,
+      profile.weightKg,
+      profile.dietaryPreferences || null,
+      profile.activityLevel || null,
+      profile.medicalConditions || null,
+      profile.fitnessGoals || null,
+    ],
+    conn,
+  );
 }
 
 /** Directory search: only professionals currently available, best rated first. */
