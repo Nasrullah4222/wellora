@@ -62,15 +62,21 @@ test("report analysis explains common Gemini authentication, quota, and model er
   console.error = () => {};
 
   const failures = [
-    [401, /Gemini rejected the configured API key/i],
-    [403, /Gemini rejected the configured API key/i],
-    [429, /Gemini API quota or rate limit/i],
-    [400, /Check GEMINI_API and GEMINI_MODEL/i],
-    [404, /Check GEMINI_API and GEMINI_MODEL/i],
+    [401, { message: "Unauthorized" }, /Gemini rejected the configured API key/i],
+    [403, { status: "PERMISSION_DENIED", message: "Your project has been denied access." }, /project access status in AI Studio/i],
+    [403, { status: "PERMISSION_DENIED", message: "Your API key was reported as leaked." }, /Create a new key in AI Studio/i],
+    [403, { status: "PERMISSION_DENIED", message: "Generative Language API has not been used in project before or it is disabled." }, /Enable it in Google Cloud/i],
+    [403, { status: "PERMISSION_DENIED", message: "Payment needed: billing account required." }, /needs billing attention/i],
+    [429, { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" }, /Gemini API quota or rate limit/i],
+    [400, { message: "API key not valid" }, /without a Bearer or Token prefix/i],
+    [404, { message: "Model not found" }, /Check GEMINI_API and GEMINI_MODEL/i],
   ];
 
-  for (const [status, message] of failures) {
-    globalThis.fetch = async () => new Response("upstream error", { status });
+  for (const [status, upstreamError, message] of failures) {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: upstreamError }), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
     await assert.rejects(analyzeReport("Reviewed report findings."), (error) => {
       assert.match(error.message, message);
       return true;

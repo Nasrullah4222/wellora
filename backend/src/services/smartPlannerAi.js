@@ -4,9 +4,30 @@ import { ApiError } from "../utils/ApiError.js";
 
 const categories = ["nutrition", "physical_activity", "hydration", "sleep", "mental_wellness"];
 
-function geminiErrorMessage(status) {
-  if (status === 401 || status === 403) return "Gemini rejected the configured API key or access to the model.";
+function geminiErrorMessage(status, error = {}) {
+  const diagnostic = [
+    error.status,
+    error.message,
+    ...(Array.isArray(error.details) ? error.details.map((detail) => detail?.reason) : []),
+  ].filter((value) => typeof value === "string").join(" ").toLowerCase();
+
+  if (status === 403 && /reported as leaked|leaked.*key|key.*blocked/.test(diagnostic)) {
+    return "Google blocked this Gemini API key. Create a new key in AI Studio and replace GEMINI_API in Render.";
+  }
+  if (status === 403 && /service_disabled|has not been used in project|api.*disabled/.test(diagnostic)) {
+    return "The Generative Language API is disabled for this Google project. Enable it in Google Cloud and retry.";
+  }
+  if (status === 403 && /payment needed|billing.*(required|disabled)|outstanding balance/.test(diagnostic)) {
+    return "Google denied Gemini access because this project needs billing attention. Check its status in AI Studio.";
+  }
+  if (status === 403) {
+    return "Google denied this Gemini request. Check the API key restrictions and project access status in AI Studio; project-level denial may not be fixed by creating another key.";
+  }
+  if (status === 401) return "Gemini rejected the configured API key. Check GEMINI_API in Render.";
   if (status === 429) return "Gemini API quota or rate limit was reached. Check the Google AI plan and usage.";
+  if (status === 400 && /api key.*not valid|api_key_invalid/.test(diagnostic)) {
+    return "Gemini rejected GEMINI_API. Use a valid Google AI Studio API key without a Bearer or Token prefix.";
+  }
   if (status === 400 || status === 404) return "Gemini rejected the configured key, model, or request. Check GEMINI_API and GEMINI_MODEL.";
   return "Gemini could not complete this request. Please try again later.";
 }
@@ -86,8 +107,19 @@ async function geminiJson(system, user, schema, maxTokens) {
     });
 
     if (!response.ok) {
-      console.error("Gemini API request failed", { status: response.status, model: env.geminiModel });
-      throw new ApiError(502, geminiErrorMessage(response.status));
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+      const upstreamError = payload?.error ?? {};
+      console.error("Gemini API request failed", {
+        status: response.status,
+        reason: typeof upstreamError.status === "string" ? upstreamError.status : undefined,
+        model: env.geminiModel,
+      });
+      throw new ApiError(502, geminiErrorMessage(response.status, upstreamError));
     }
     const payload = await response.json();
     const content = payload.candidates?.[0]?.content?.parts
