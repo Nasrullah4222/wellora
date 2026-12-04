@@ -77,7 +77,7 @@ src/views/index.js       JSON shapes the React app consumes
 | Cancel after accept | status `CANCELLED`; a pending payment becomes `FAILED`, while a paid payment is `REFUNDED` |
 | Rating / review count | computed from `Ratings` via `Appointments.provider_id` (nothing denormalised) |
 | "Accepting bookings" | `User_Live_Status.is_available` |
-| Report | `Reports` row attached to an appointment; patient = `Appointments.patient_id`, uploader = `Appointments.provider_id`; `file_path` = random stored file name |
+| Report | `Reports` row attached to an appointment; patient = `Appointments.patient_id`, uploader = `Appointments.provider_id`; `file_path` = random stored file name. Doctors can explicitly delete reports for patients they care for; this also removes related Smart Planner analyses/plans. |
 | Specialty / bio | doctor: `Doctors.specialization` / `qualification`; nurse: `Nurses.qualification` (no bio) |
 | Experience | `Nurses.experience_years` (doctors have no column) |
 

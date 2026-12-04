@@ -4,7 +4,7 @@
  *               the patient is Appointments.patient_id and the uploader is Appointments.provider_id.
  *               file_path holds the random stored file name inside UPLOAD_DIR.
  */
-import { query, exec } from "../config/database.js";
+import { query, exec, transaction } from "../config/database.js";
 import { CARE_DB_STATUSES, fromDbRole } from "./constants.js";
 
 const REPORT_SELECT = `
@@ -56,6 +56,17 @@ export async function insertReport({ appointmentId, title, fileName, filePath })
     [appointmentId, title, fileName, filePath],
   );
   return rows[0].report_id;
+}
+
+export async function deleteReportById(id) {
+  return transaction(async (client) => {
+    const reports = await query("SELECT report_id FROM Reports WHERE report_id = $1 FOR UPDATE", [id], client);
+    if (!reports.length) return false;
+
+    await exec("DELETE FROM AI_Analyses WHERE report_id = $1", [id], client);
+    const deleted = await exec("DELETE FROM Reports WHERE report_id = $1 RETURNING report_id", [id], client);
+    return deleted.rowCount === 1;
+  });
 }
 
 export async function countReportsForPatient(patientId) {

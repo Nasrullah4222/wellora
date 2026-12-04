@@ -18,8 +18,30 @@ export default function ReportsPage() {
   const { notify } = useToast();
   const { data, loading, error, reload } = useAsync(() => reportService.list(), []);
   const [uploading, setUploading] = useState(false);
+  const [deletingReportId, setDeletingReportId] = useState(null);
   if (!user) return null;
   const isPro = user.role !== "patient";
+  const canDeleteReports = user.role === "doctor";
+
+  async function deleteReport(report) {
+    const confirmed = window.confirm(
+      `Permanently delete "${report.title}"? Its Smart Planner analyses and plans will also be deleted.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingReportId(report.id);
+    try {
+      await reportService.remove(report.id);
+      await reload();
+      notify("Report deleted");
+    } catch (e) {
+      await reload();
+      notify(getErrorMessage(e), "error");
+    } finally {
+      setDeletingReportId(null);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -57,11 +79,21 @@ export default function ReportsPage() {
                 </div>
                 <button
                   className="btn-outline"
-                  disabled={r.fileAvailable === false}
+                  disabled={r.fileAvailable === false || deletingReportId !== null}
                   onClick={() => reportService.download(r).catch((e) => notify(getErrorMessage(e), "error"))}
                 >
                   <Icon name="download" size={16} /> {r.fileAvailable === false ? "File unavailable" : "Download"}
                 </button>
+                {canDeleteReports && (
+                  <button
+                    className="btn-danger"
+                    type="button"
+                    disabled={deletingReportId !== null}
+                    onClick={() => void deleteReport(r)}
+                  >
+                    {deletingReportId === r.id ? "Deleting..." : "Delete"}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -7,6 +7,7 @@ import { api, unwrap } from "@/shared/lib/api";
 export const reportService = {
   list: () => unwrap(api.get("/reports")),
   patients: () => unwrap(api.get("/patients")),
+  remove: (reportId) => unwrap(api.delete(`/reports/${reportId}`)),
   upload: (patientId, title, file) => {
     const form = new FormData();
     form.append("patientId", String(patientId));

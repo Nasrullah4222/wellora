@@ -14,7 +14,7 @@ import { z } from "zod";
 import { env } from "../config/env.js";
 import { ROLES, isProfessional } from "../models/constants.js";
 import { careAppointmentFor, hasCareRelationship, latestCareAppointmentId } from "../models/appointments.js";
-import { findReportById, insertReport, listReportsForPatient, listReportsForProfessional } from "../models/reports.js";
+import { deleteReportById, findReportById, insertReport, listReportsForPatient, listReportsForProfessional } from "../models/reports.js";
 import { ok, reportView } from "../views/index.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -127,4 +127,35 @@ export const download = asyncHandler(async (req, res) => {
   if (!allowed || !full) throw new ApiError(404, "report not found");
 
   res.download(full, report.fileName);
+});
+
+/*
+ * @feature: Delete Report
+ * @description: DELETE /reports/:id — doctors may delete reports for patients they care for.
+ */
+export const remove = asyncHandler(async (req, res) => {
+  const parsedId = z.coerce.number().int().positive().safeParse(req.params.id);
+  if (!parsedId.success) throw new ApiError(400, "report id is invalid");
+
+  const report = await findReportById(parsedId.data);
+  if (!report || !(await hasCareRelationship(req.user.id, report.patient.id))) {
+    throw new ApiError(404, "report not found");
+  }
+
+  const full = storedPath(report.filePath);
+  if (!full) throw new ApiError(500, "stored report file path is invalid");
+
+  const deleted = await deleteReportById(report.id);
+  if (!deleted) throw new ApiError(404, "report not found");
+
+  try {
+    await fs.unlink(full);
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      console.error("report file cleanup failed after database deletion", { reportId: report.id, errorCode: error.code });
+      throw new ApiError(500, "report was deleted from the database, but its file could not be removed");
+    }
+  }
+
+  return ok(res, { deleted: true });
 });
