@@ -86,6 +86,8 @@ export async function assertSchema() {
     "Users", "Patients", "Doctors", "Nurses", "Admins", "Services", "Appointments", "User_Live_Status",
     "Reports", "Payments", "Balances", "Ratings", "Service_Validations",
     "Appointment_Recipients", "Provider_Availability", "Patient_Health_Profiles",
+    "AI_Analyses", "AI_Recommendations", "AI_Plans", "Plan_Progress",
+    "Wellness_Plan_Tasks", "Wellness_Daily_Reflections",
   ];
   // PostgreSQL folds unquoted names to lower case, so Users in the SQL means the table "users".
   const rows = await query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema()");
@@ -102,4 +104,28 @@ export async function assertSchema() {
       LIMIT 1`,
   );
   if (!columns.length) throw new Error("database is missing required columns: services.duration_minutes");
+
+  const plannerColumns = await query(
+    `SELECT table_name, column_name
+       FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND (table_name, column_name) IN (
+          ('ai_analyses', 'analysis_data'),
+          ('ai_analyses', 'analysis_stage'),
+          ('ai_analyses', 'idempotency_key'),
+          ('ai_plans', 'analysis_id'),
+          ('ai_plans', 'plan_data'),
+          ('ai_plans', 'plan_version'),
+          ('ai_plans', 'idempotency_key')
+        )`,
+  );
+  const havePlannerColumns = new Set(plannerColumns.map((r) => `${r.table_name}.${r.column_name}`));
+  const requiredPlannerColumns = [
+    "ai_analyses.analysis_data", "ai_analyses.analysis_stage", "ai_analyses.idempotency_key",
+    "ai_plans.analysis_id", "ai_plans.plan_data", "ai_plans.plan_version", "ai_plans.idempotency_key",
+  ];
+  const missingPlannerColumns = requiredPlannerColumns.filter((column) => !havePlannerColumns.has(column));
+  if (missingPlannerColumns.length) {
+    throw new Error(`database is missing Smart Planner columns: ${missingPlannerColumns.join(", ")}`);
+  }
 }
