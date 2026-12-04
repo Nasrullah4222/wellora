@@ -42,8 +42,8 @@ export const env = {
 
   uploadDir: process.env.UPLOAD_DIR ?? "./uploads",
   maxUploadMb: toInt(process.env.MAX_UPLOAD_MB, 10),
-  groqApiKey: process.env.GROQ_API_KEY ?? "",
-  groqModel: process.env.GROQ_MODEL ?? "qwen/qwen3.8-27b",
+  huggingFaceToken: process.env.WELLORA_AI ?? "",
+  huggingFaceModel: process.env.HUGGINGFACE_MODEL ?? "google/gemma-3-27b-it",
 
   // The schema has no fee column, so visit fees come from here (see utils/pricing.js).
   pricing: {
