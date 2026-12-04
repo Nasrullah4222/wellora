@@ -160,7 +160,9 @@ export default function SmartPlannerPage() {
           <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
             <Icon name="sparkles" size={15} /> AI-assisted wellness
           </span>
-          <h2 className="text-2xl font-extrabold sm:text-3xl">Small steps. A healthier week.</h2>
+          <h2 className="text-2xl font-extrabold !text-white sm:text-3xl">
+            Small steps. A healthier week.
+          </h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80">
             Review an extracted report before choosing to share its edited text for an AI summary. Your saved health
             details can personalize a seven-day plan.
