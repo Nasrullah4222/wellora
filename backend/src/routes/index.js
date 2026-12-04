@@ -64,7 +64,9 @@ router.put("/providers/availability/status", PROVIDER_ROLES, validate(appointmen
 // Reports
 router.get("/reports", CARE_ROLES, reports.list);
 router.get("/reports/:id/download", CARE_ROLES, reports.download);
+router.delete("/reports/:id", requireRoles(DOCTOR), reports.remove);
 router.post("/reports", requireRoles(DOCTOR, NURSE), uploadSingleFile, reports.upload);
+
 // Patient-only Smart Planner; the report must belong to the authenticated patient.
 router.get("/smart-planner", requireRoles(PATIENT), smartPlanner.history);
 router.post("/smart-planner/reports/:reportId/preview", requireRoles(PATIENT), rateLimit({ limit: 5, keyPrefix: "planner-preview" }), smartPlanner.previewReport);

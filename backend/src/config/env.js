@@ -42,6 +42,9 @@ export const env = {
 
   uploadDir: process.env.UPLOAD_DIR ?? "./uploads",
   maxUploadMb: toInt(process.env.MAX_UPLOAD_MB, 10),
+  supabaseUrl: process.env.SUPABASE_URL ?? "",
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+  supabaseReportsBucket: process.env.SUPABASE_REPORTS_BUCKET ?? "medical-reports",
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   groqModel: process.env.GROQ_MODEL ?? "qwen/qwen3.8-27b",
 

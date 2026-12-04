@@ -1,24 +1,22 @@
 /*
  * @feature: Medical Report Controller
- * @description: Secure upload, listing and download of medical documents. Only
- *               professionals can upload, and only for patients they care for.
+ * @description: Secure upload, listing, download and deletion of medical
+ *               documents. Only professionals can upload, and only for patients they care for.
  *               A Reports row belongs to an Appointment, so an upload is attached to the
  *               given appointmentId or, when omitted, to the most recent accepted /
  *               in-progress / completed appointment with that patient.
- *               File type is verified from magic bytes (not the extension) and files are
- *               stored under random names; Reports.file_path holds that random name.
+ *               File type is verified from magic bytes (not the extension); Reports.file_path
+ *               holds a random Supabase object name or a legacy local filename.
  */
-import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { env } from "../config/env.js";
 import { ROLES, isProfessional } from "../models/constants.js";
 import { careAppointmentFor, hasCareRelationship, latestCareAppointmentId } from "../models/appointments.js";
-import { findReportById, insertReport, listReportsForPatient, listReportsForProfessional } from "../models/reports.js";
+import { deleteReport, findReportById, insertReport, listReportsForPatient, listReportsForProfessional } from "../models/reports.js";
 import { ok, reportView } from "../views/index.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { randomHex } from "../utils/helpers.js";
+import { readReportFile, removeReportFile, reportFileSize, storeReportFile } from "../services/reportStorage.js";
 
 const uploadSchema = z.object({
   patientId: z.coerce.number().int().positive(),
@@ -36,17 +34,9 @@ function sniffType(buf) {
   return null;
 }
 
-/** Absolute path of a stored file, refusing anything that escapes UPLOAD_DIR. */
-function storedPath(filePath) {
-  const root = path.resolve(env.uploadDir);
-  const full = path.resolve(root, filePath);
-  return full.startsWith(root + path.sep) ? full : null;
-}
-
-/** mimeType comes from the stored extension; fileSize from the file on disk (the schema stores neither). */
+/** The database stores a filename; the storage service resolves it to Supabase or legacy local storage. */
 async function present(report) {
-  const full = storedPath(report.filePath);
-  const size = full ? await fs.stat(full).then((s) => s.size).catch(() => 0) : 0;
+  const size = await reportFileSize(report.filePath);
   return reportView(report, { mimeType: MIME_BY_EXT[path.extname(report.filePath)] ?? "application/octet-stream", fileSize: size });
 }
 
@@ -84,16 +74,21 @@ export const upload = asyncHandler(async (req, res) => {
   const type = sniffType(req.file.buffer);
   if (!type) throw new ApiError(415, "only PDF, PNG and JPEG files are allowed");
 
-  const storedName = `${randomHex(16)}${type.ext}`;
-  await fs.mkdir(env.uploadDir, { recursive: true });
-  await fs.writeFile(path.resolve(env.uploadDir, storedName), req.file.buffer, { mode: 0o640 });
-
-  const reportId = await insertReport({
-    appointmentId,
-    title,
-    fileName: path.basename(req.file.originalname).slice(0, 255),
-    filePath: storedName,
-  });
+  const storedName = await storeReportFile(req.file.buffer, type.ext, type.mime);
+  let reportId;
+  try {
+    reportId = await insertReport({
+      appointmentId,
+      title,
+      fileName: path.basename(req.file.originalname).slice(0, 255),
+      filePath: storedName,
+    });
+  } catch (error) {
+    await removeReportFile(storedName).catch((cleanupError) => {
+      console.error("report file cleanup failed:", cleanupError.message);
+    });
+    throw error;
+  }
   return ok(res, await present(await findReportById(reportId)), 201);
 });
 
@@ -107,8 +102,28 @@ export const download = asyncHandler(async (req, res) => {
   if (!report) throw new ApiError(404, "report not found");
 
   const allowed = req.user.role === ROLES.PATIENT ? report.patient.id === req.user.id : isProfessional(req.user.role) && (await hasCareRelationship(req.user.id, report.patient.id));
-  const full = storedPath(report.filePath);
-  if (!allowed || !full) throw new ApiError(404, "report not found");
+  if (!allowed) throw new ApiError(404, "report not found");
 
-  res.download(full, report.fileName);
+  const buffer = await readReportFile(report.filePath);
+  res.type(MIME_BY_EXT[path.extname(report.filePath)] ?? "application/octet-stream");
+  res.attachment(report.fileName).send(buffer);
+});
+
+/*
+ * @feature: Delete Report
+ * @description: DELETE /reports/:id — doctors may delete reports of patients
+ *               they care for. The database row and stored file are removed.
+ */
+export const remove = asyncHandler(async (req, res) => {
+  if (req.user.role !== ROLES.DOCTOR) throw new ApiError(403, "only doctors can delete reports");
+
+  const report = await findReportById(Number(req.params.id));
+  if (!report) throw new ApiError(404, "report not found");
+  if (!(await hasCareRelationship(req.user.id, report.patient.id))) throw new ApiError(404, "report not found");
+
+  const filePath = await deleteReport(report.id);
+  if (filePath === null) throw new ApiError(404, "report not found");
+  await removeReportFile(filePath);
+
+  return ok(res, { deleted: true });
 });

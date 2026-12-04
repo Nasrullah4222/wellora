@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { findUserById } from "../models/users.js";
@@ -25,6 +23,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { analyzeReport, generateWellnessPlan } from "../services/smartPlannerAi.js";
 import { extractReportText, redactReportIdentifiers } from "../services/reportText.js";
+import { readReportFile } from "../services/reportStorage.js";
 
 const reportIdSchema = z.coerce.number().int().positive();
 const analysisIdSchema = z.coerce.number().int().positive();
@@ -39,13 +38,6 @@ const consentSchema = z.object({
 const completionSchema = z.object({ completed: z.boolean() });
 const reflectionSchema = z.object({ feeling: z.enum(["great", "good", "okay", "not_well"]) });
 
-function storedReportPath(filePath) {
-  if (typeof filePath !== "string" || path.basename(filePath) !== filePath) return null;
-  const root = path.resolve(env.uploadDir);
-  const full = path.resolve(root, filePath);
-  return full.startsWith(root + path.sep) ? full : null;
-}
-
 function detectMimeType(buffer) {
   if (buffer.subarray(0, 4).toString("latin1") === "%PDF") return "application/pdf";
   if (buffer.length > 4 && buffer[0] === 0x89 && buffer.subarray(1, 4).toString("latin1") === "PNG") return "image/png";
@@ -54,20 +46,9 @@ function detectMimeType(buffer) {
 }
 
 async function reportContent(report) {
-  const fullPath = storedReportPath(report.file_path);
-  if (!fullPath) throw new ApiError(500, "stored report file path is invalid");
-
-  let buffer;
-  try {
-    const stat = await fs.stat(fullPath);
-    if (!stat.isFile() || stat.size > env.maxUploadMb * 1024 * 1024) {
-      throw new ApiError(413, "the selected report is too large to analyze");
-    }
-    buffer = await fs.readFile(fullPath);
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    if (error.code === "ENOENT") throw new ApiError(404, "the selected report file is no longer available");
-    throw error;
+  const buffer = await readReportFile(report.file_path);
+  if (buffer.length > env.maxUploadMb * 1024 * 1024) {
+    throw new ApiError(413, "the selected report is too large to analyze");
   }
 
   const mimeType = detectMimeType(buffer);

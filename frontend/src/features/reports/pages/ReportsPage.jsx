@@ -18,8 +18,25 @@ export default function ReportsPage() {
   const { notify } = useToast();
   const { data, loading, error, reload } = useAsync(() => reportService.list(), []);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   if (!user) return null;
   const isPro = user.role !== "patient";
+  const isDoctor = user.role === "doctor";
+
+  async function deleteReport(report) {
+    if (!window.confirm("Delete this report permanently? This cannot be undone.")) return;
+    setDeletingId(report.id);
+    try {
+      await reportService.delete(report.id);
+      notify("Report deleted");
+      void reload();
+    } catch (e) {
+      notify(getErrorMessage(e), "error");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -58,6 +75,15 @@ export default function ReportsPage() {
                 <button className="btn-outline" onClick={() => reportService.download(r).catch((e) => notify(getErrorMessage(e), "error"))}>
                   <Icon name="download" size={16} /> Download
                 </button>
+                {isDoctor && (
+                  <button
+                    className="btn-outline text-red-600"
+                    disabled={deletingId !== null}
+                    onClick={() => void deleteReport(r)}
+                  >
+                    {deletingId === r.id ? "Deleting..." : "Delete"}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
