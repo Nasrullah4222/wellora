@@ -39,7 +39,7 @@ test("report storage uses private Supabase Storage and keeps legacy local files 
   env.nodeEnv = "production";
   await assert.rejects(
     storeReportFile(legacyBytes, ".pdf", "application/pdf"),
-    (error) => error.status === 503,
+    (error) => error.status === 503 && /SUPABASE_URL/.test(error.message),
   );
   env.nodeEnv = "test";
 
@@ -88,4 +88,11 @@ test("report storage uses private Supabase Storage and keeps legacy local files 
   assert.ok(requests.some((request) =>
     request.method === "DELETE"
       && request.url === `https://wellora-test.supabase.co/storage/v1/object/private-reports/${remotePath}`));
+
+  env.supabaseServiceRoleKey = "sb_secret_test";
+  const secretPath = await storeReportFile(legacyBytes, ".pdf", "application/pdf");
+  await removeReportFile(secretPath);
+  const secretKeyUpload = requests.find((request) => request.url.endsWith(`/${secretPath}`) && request.method === "POST");
+  assert.equal(secretKeyUpload.headers.apikey, "sb_secret_test");
+  assert.equal(secretKeyUpload.headers.Authorization, undefined);
 });

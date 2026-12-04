@@ -43,14 +43,15 @@ function objectUrl(config, route, filePath) {
 async function storageRequest(config, route, filePath, options = {}) {
   let response;
   try {
+    const headers = {
+      apikey: config.key,
+      ...(config.key.startsWith("sb_secret_") ? {} : { Authorization: `Bearer ${config.key}` }),
+      ...(options.contentType ? { "Content-Type": options.contentType } : {}),
+      ...(options.method === "POST" ? { "x-upsert": "false" } : {}),
+    };
     response = await fetch(objectUrl(config, route, filePath), {
       method: options.method ?? "GET",
-      headers: {
-        apikey: config.key,
-        Authorization: `Bearer ${config.key}`,
-        ...(options.contentType ? { "Content-Type": options.contentType } : {}),
-        ...(options.method === "POST" ? { "x-upsert": "false" } : {}),
-      },
+      headers,
       ...(options.body ? { body: options.body } : {}),
       signal: AbortSignal.timeout(30_000),
     });
@@ -85,7 +86,9 @@ export async function storeReportFile(buffer, extension, mimeType) {
   const filePath = `${randomHex(16)}${extension}`;
   const config = supabaseConfig();
   if (!config) {
-    if (env.isProduction) throw new ApiError(503, "Supabase report storage must be configured before uploading reports");
+    if (env.isProduction) {
+      throw new ApiError(503, "configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on the backend, and create the private reports bucket");
+    }
     await fs.mkdir(env.uploadDir, { recursive: true });
     await fs.writeFile(localFilePath(filePath), buffer, { flag: "wx", mode: 0o640 });
     return filePath;
