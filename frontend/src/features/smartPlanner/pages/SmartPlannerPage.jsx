@@ -27,6 +27,7 @@ export default function SmartPlannerPage() {
   const { notify } = useToast();
   const planner = useAsync(() => smartPlannerService.history(), []);
   const reports = useAsync(() => reportService.list(), []);
+  const doctorReports = reports.data?.filter((report) => report.uploader?.role === "doctor") ?? [];
   const [preview, setPreview] = useState(null);
   const [reviewedText, setReviewedText] = useState("");
   const [consent, setConsent] = useState(false);
@@ -174,9 +175,9 @@ export default function SmartPlannerPage() {
                 <Spinner label="Loading your reports..." />
               ) : reports.error ? (
                 <div className="mt-4"><ErrorState message={reports.error} onRetry={reports.reload} /></div>
-              ) : reports.data?.length ? (
+              ) : doctorReports.length ? (
                 <ul className="mt-4 divide-y divide-line">
-                  {reports.data.map((report) => (
+                  {doctorReports.map((report) => (
                     <li key={report.id} className="flex flex-wrap items-center gap-3 py-4">
                       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
                         <Icon name="file" />
@@ -194,8 +195,8 @@ export default function SmartPlannerPage() {
               ) : (
                 <EmptyState
                   icon="file"
-                  title="No reports available"
-                  text="Reports shared by your care team will appear in Medical Reports."
+                  title="No doctor reports available"
+                  text="Reports uploaded by your doctor will appear in Medical Reports."
                   action={<Link className="btn-primary mt-2" to="/reports">Open Medical Reports</Link>}
                 />
               )}

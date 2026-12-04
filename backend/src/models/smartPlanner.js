@@ -91,7 +91,8 @@ export async function findPatientReport(patientId, reportId) {
             a.patient_id
        FROM reports r
        JOIN appointments a ON a.appointment_id = r.appointment_id
-      WHERE r.report_id = $1 AND a.patient_id = $2
+       JOIN users provider ON provider.user_id = a.provider_id
+      WHERE r.report_id = $1 AND a.patient_id = $2 AND provider.role = 'DOCTOR'
       LIMIT 1`,
     [reportId, patientId],
   );

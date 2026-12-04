@@ -121,7 +121,7 @@ src/views/index.js       JSON shapes the React app consumes
 
 ## Patient Smart Planner
 
-The patient-only Smart Planner turns a selected report into an AI-assisted summary and an optional seven-day wellness plan. Apply [`database/migrations/004_smart_planner.sql`](./database/migrations/004_smart_planner.sql) after the earlier migrations before deploying the feature. Set `GROQ_API_KEY` on the backend only; `GROQ_MODEL` defaults to `qwen/qwen3.8-27b`. Never add the key to frontend environment variables.
+The patient-only Smart Planner lets a patient select a report uploaded by a doctor, review an AI-assisted summary, and optionally generate a seven-day wellness plan. Apply [`database/migrations/004_smart_planner.sql`](./database/migrations/004_smart_planner.sql) after the earlier migrations before deploying the feature. Set `GROQ_API_KEY` on the backend only; `GROQ_MODEL` defaults to `qwen/qwen3.8-27b`. Never add the key to frontend environment variables.
 
 The report preview uses local PDF text extraction and English OCR for scanned PDFs and images. Report file bytes are not sent to Groq. The patient can edit the extracted text and must explicitly consent before the backend sends it for analysis. Automatic identifier redaction is limited and may miss details, so the patient should review the text. If they request a plan, their saved health-profile fields and the structured analysis summary/findings are sent for personalization after limited identifier redaction. OCR language data is downloaded from jsDelivr on first use; the backend needs outbound network access to that host and Groq.
 
