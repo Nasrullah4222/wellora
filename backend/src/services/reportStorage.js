@@ -10,8 +10,27 @@ function supabaseConfig() {
   if (!supabaseUrl || !supabaseServiceRoleKey) {
     throw new ApiError(503, "report storage is not fully configured");
   }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(supabaseUrl);
+  } catch {
+    throw new ApiError(503, "SUPABASE_URL must be the Supabase project URL, not a PostgreSQL connection URL");
+  }
+  const isLocalHttp = env.nodeEnv !== "production"
+    && parsedUrl.protocol === "http:"
+    && ["localhost", "127.0.0.1", "[::1]"].includes(parsedUrl.hostname);
+  if (
+    (parsedUrl.protocol !== "https:" && !isLocalHttp)
+    || parsedUrl.pathname !== "/"
+    || parsedUrl.search
+    || parsedUrl.hash
+    || parsedUrl.username
+    || parsedUrl.password
+  ) {
+    throw new ApiError(503, "SUPABASE_URL must be the Supabase project URL, not a PostgreSQL connection URL");
+  }
   return {
-    baseUrl: supabaseUrl.replace(/\/+$/, ""),
+    baseUrl: parsedUrl.origin,
     key: supabaseServiceRoleKey,
     bucket: supabaseReportsBucket,
   };
@@ -55,7 +74,8 @@ async function storageRequest(config, route, filePath, options = {}) {
       ...(options.body ? { body: options.body } : {}),
       signal: AbortSignal.timeout(30_000),
     });
-  } catch {
+  } catch (error) {
+    console.error("Supabase report storage request failed:", error.message);
     throw new ApiError(503, "report storage is unavailable; please try again later");
   }
 

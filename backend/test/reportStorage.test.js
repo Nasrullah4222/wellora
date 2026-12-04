@@ -95,4 +95,12 @@ test("report storage uses private Supabase Storage and keeps legacy local files 
   const secretKeyUpload = requests.find((request) => request.url.endsWith(`/${secretPath}`) && request.method === "POST");
   assert.equal(secretKeyUpload.headers.apikey, "sb_secret_test");
   assert.equal(secretKeyUpload.headers.Authorization, undefined);
+
+  const requestCount = requests.length;
+  env.supabaseUrl = "postgresql://postgres:password@db.example.com:5432/postgres";
+  await assert.rejects(
+    storeReportFile(legacyBytes, ".pdf", "application/pdf"),
+    (error) => error.status === 503 && /not a PostgreSQL connection URL/.test(error.message),
+  );
+  assert.equal(requests.length, requestCount);
 });
