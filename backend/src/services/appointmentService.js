@@ -18,7 +18,6 @@ import {
   expireRecipients,
   expireStaleRequests,
   findMatchingProviders,
-  getProviderMatchingFunnel,
   getAppointmentRecipientUsers,
   getServiceDuration,
   hasRecipient,
@@ -43,7 +42,6 @@ import {
 import { ApiError } from "../utils/ApiError.js";
 import { feeCentsForRole } from "../utils/pricing.js";
 import { createMeetingForAppointment } from "./meetingProvider.js";
-import { findUserById } from "../models/users.js";
 
 const userRoom = (id) => `user:${id}`;
 const providerRoom = (id) => `provider:${id}`;
@@ -69,81 +67,36 @@ export async function createAppointmentRequest({ patientId, input, io }) {
   const deadline = requestDeadline(scheduledAt, input.isEmergency);
 
   const created = await transaction(async (conn) => {
-    const selectedDoctor = input.providerId == null ? null : await findUserById(input.providerId, conn);
-    const matchingService = input.providerId == null
-      ? input.service
-      : selectedDoctor?.role === ROLES.DOCTOR
-        ? selectedDoctor.profile?.specialty
-        : null;
-    const matchingCandidates = matchingService
-      ? await findMatchingProviders(conn, {
-          role: providerRole,
-          service: matchingService,
-          mode,
-          latitude: input.serviceLatitude,
-          longitude: input.serviceLongitude,
-          radiusKm: radiusForRequest(),
-          locationMaxAgeMinutes: env.booking.locationMaxAgeMinutes,
-        })
-      : [];
-    const candidates = input.providerId == null
-      ? matchingCandidates
-      : matchingCandidates.filter((candidate) => candidate.id === input.providerId);
+    const candidates = await findMatchingProviders(conn, {
+      role: providerRole,
+      service: input.service,
+      mode,
+      latitude: input.serviceLatitude,
+      longitude: input.serviceLongitude,
+      radiusKm: radiusForRequest(),
+      locationMaxAgeMinutes: env.booking.locationMaxAgeMinutes,
+    });
     const serviceId = await findOrCreateService(conn, input.service, toDbVisit(mode));
     const durationMinutes = await getServiceDuration(conn, serviceId);
     const eligible = [];
+    let scheduleMatched = false;
     for (const candidate of candidates) {
       if (!(await isProviderScheduled(conn, { providerId: candidate.id, scheduledAt, durationMinutes, mode }))) continue;
+      scheduleMatched = true;
       if (await hasScheduleConflict(conn, { providerId: candidate.id, scheduledAt, durationMinutes })) continue;
       eligible.push(candidate);
     }
 
-    if (input.providerId != null && !eligible.length) {
-      throw new ApiError(409, "The selected doctor is not currently receiving requests or is unavailable at that time.");
-    }
-
     if (!eligible.length) {
-      const funnel = await getProviderMatchingFunnel(conn, {
-        role: providerRole,
-        service: input.service,
-        mode,
-        latitude: input.serviceLatitude,
-        longitude: input.serviceLongitude,
-        radiusKm: radiusForRequest(),
-        locationMaxAgeMinutes: env.booking.locationMaxAgeMinutes,
-        scheduledAt,
-        durationMinutes,
-      });
-      if (!env.isProduction) {
-        console.info(JSON.stringify({
-          event: "appointment.provider_matching_funnel",
-          role: providerRole,
-          mode,
-          ...funnel,
-        }));
-      }
-
-      let message;
-      if (funnel.serviceMatched === 0) {
-        message = `No ${providerRole} provider matches this service.`;
-      } else if (funnel.online === 0) {
-        message = `No ${providerRole} providers are online for this service.`;
-      } else if (funnel.available === 0) {
-        message = `Providers matching this service are online, but none are available.`;
-      } else if (funnel.freshLocation === 0) {
-        message = mode === "home"
-          ? "No available providers have a recent shared location."
-          : "No available providers have a recent presence connection.";
-      } else if (funnel.withinRadius === 0) {
-        message = "No available providers with a recent location are inside the service area.";
-      } else if (funnel.schedulePassing === 0) {
-        message = "Nearby providers do not have a saved schedule covering this appointment time and service type.";
-      } else if (funnel.conflictFree === 0) {
-        message = "Nearby providers are available at that time, but already have another appointment.";
-      } else {
-        message = "No provider is currently eligible for this appointment.";
-      }
-      throw new ApiError(409, message);
+      const message = candidates.length === 0
+        ? "No provider is online and available with a recent location inside the service area for this service."
+        : !scheduleMatched
+          ? "Nearby providers are online, but none have a saved schedule covering this appointment time and service type."
+          : "Nearby providers are available at that time, but already have another appointment.";
+      throw new ApiError(
+        409,
+        message,
+      );
     }
 
     const appointmentId = await insertRequestAppointment(conn, {
@@ -208,14 +161,12 @@ export async function acceptAppointmentRequest({ appointmentId, providerId, prov
 
     const mode = appointmentMode(appointment.service_type);
     if ((mode === "home" && providerRole !== ROLES.DOCTOR && providerRole !== ROLES.NURSE) ||
-        (mode !== "home" && providerRole !== ROLES.DOCTOR)) {
+        (mode === "virtual" && providerRole !== ROLES.DOCTOR)) {
       throw new ApiError(403, "You are not eligible for this appointment type.");
     }
-    const provider = await findUserById(providerId, conn);
-    const matchingService = provider?.profile?.specialty || appointment.service_name;
     const candidates = await findMatchingProviders(conn, {
       role: providerRole,
-      service: matchingService,
+      service: appointment.service_name,
       mode,
       latitude: appointment.service_latitude == null ? null : Number(appointment.service_latitude),
       longitude: appointment.service_longitude == null ? null : Number(appointment.service_longitude),

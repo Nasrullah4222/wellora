@@ -34,8 +34,7 @@ const validTimezone = (timezone) => {
 export const requestSchema = z
   .object({
     providerType: z.enum([ROLES.DOCTOR, ROLES.NURSE]),
-    providerId: z.number().int().positive().optional(),
-    mode: z.enum([VISIT.VIRTUAL, VISIT.IN_PERSON, VISIT.HOME]),
+    mode: z.enum([VISIT.VIRTUAL, VISIT.HOME]),
     service: z.string().trim().min(2).max(100),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     time: z.string().regex(/^\d{2}:\d{2}$/),
@@ -47,9 +46,6 @@ export const requestSchema = z
     isEmergency: z.boolean().optional().default(false),
   })
   .superRefine((request, context) => {
-    if (request.providerId !== undefined && request.providerType !== ROLES.DOCTOR) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ["providerId"], message: "Only a doctor can be selected for a direct request." });
-    }
     if (request.providerType === ROLES.NURSE && request.mode !== VISIT.HOME) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: ["mode"], message: "Nurses provide home service only." });
     }

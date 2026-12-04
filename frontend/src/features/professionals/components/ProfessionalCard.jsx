@@ -8,7 +8,6 @@ import { Icon } from "@/shared/components/Icon";
 import { money } from "@/shared/lib/format";
 export function ProfessionalCard({ pro, onBook, onView }) {
   const unit = pro.role === "nurse" ? "/ visit" : "/ consult";
-  const canRequest = pro.online && pro.accepting;
   return (
     <article className="panel flex flex-col gap-4 p-5">
       <div className="flex items-start gap-3.5">
@@ -49,8 +48,8 @@ export function ProfessionalCard({ pro, onBook, onView }) {
           <button className="btn-outline" onClick={onView}>
             View profile
           </button>
-          <button className="btn-primary" disabled={!canRequest} onClick={() => onBook(pro)}>
-            {canRequest ? "Book" : "Not accepting"}
+          <button className="btn-primary" onClick={() => onBook(pro)}>
+            Book
           </button>
         </div>
       </div>
