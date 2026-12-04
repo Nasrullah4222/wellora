@@ -14,6 +14,8 @@ const AuthPage = lazy(() => import("@/features/auth/pages/AuthPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/pages/DashboardPage"));
 const AppointmentsPage = lazy(() => import("@/features/bookings/pages/AppointmentsPage"));
 const AppointmentBookingPage = lazy(() => import("@/features/appointments/pages/AppointmentBookingPage"));
+const ProfessionalsPage = lazy(() => import("@/features/professionals/pages/ProfessionalsPage"));
+const DoctorProfilePage = lazy(() => import("@/features/professionals/pages/DoctorProfilePage"));
 const ReportsPage = lazy(() => import("@/features/reports/pages/ReportsPage"));
 const PatientsPage = lazy(() => import("@/features/reports/pages/PatientsPage"));
 const PaymentsPage = lazy(() => import("@/features/payments/pages/PaymentsPage"));
@@ -59,6 +61,22 @@ export default function AppRoutes() {
             }
           />
           <Route
+            path="/doctors"
+            element={
+              <RequireRole roles={CARE_ROLES}>
+                <ProfessionalsPage role="doctor" />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/doctors/:id"
+            element={
+              <RequireRole roles={CARE_ROLES}>
+                <DoctorProfilePage />
+              </RequireRole>
+            }
+          />
+          <Route
             path="/reports"
             element={
               <RequireRole roles={CARE_ROLES}>
@@ -86,7 +104,6 @@ export default function AppRoutes() {
           />
         </Route>
 
-        <Route path="/doctors" element={<Navigate to="/book" replace />} />
         <Route path="/nurses" element={<Navigate to="/book" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

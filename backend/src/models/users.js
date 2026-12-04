@@ -198,6 +198,19 @@ export async function listProfessionals({ role, q, specialty }) {
   return rows.map(mapUser);
 }
 
+/** Latest appointment-linked ratings for a public professional profile. */
+export async function listProfessionalReviews(providerId) {
+  return query(
+    `SELECT r.rating_id, r.rating, r.review, r.created_at
+       FROM Ratings r
+       JOIN Appointments a ON a.appointment_id = r.appointment_id
+      WHERE a.provider_id = $1
+      ORDER BY r.created_at DESC, r.rating_id DESC
+      LIMIT 50`,
+    [providerId],
+  );
+}
+
 /** Patients a professional has an accepted / in-progress / completed appointment with. */
 export async function listCarePatients(providerId) {
   return query(

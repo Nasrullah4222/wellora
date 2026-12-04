@@ -1,6 +1,7 @@
 export const navigation = {
   patient: [
     { label: "Overview", to: "/dashboard", icon: "grid" },
+    { label: "Find a doctor", to: "/doctors", icon: "search" },
     { label: "Book an appointment", to: "/book", icon: "calendar" },
     { label: "My Appointments", to: "/appointments", icon: "calendar" },
     { label: "Medical Reports", to: "/reports", icon: "file" },

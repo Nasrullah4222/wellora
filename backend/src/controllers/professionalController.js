@@ -6,8 +6,8 @@
 import { DAY_SLOTS, isProfessional, ROLES } from "../models/constants.js";
 import { bookedTimes } from "../models/appointments.js";
 import { sweepExpiredAppointments } from "../services/appointmentService.js";
-import { findUserById, listProfessionals } from "../models/users.js";
-import { ok, professionalView } from "../views/index.js";
+import { findUserById, listProfessionalReviews, listProfessionals } from "../models/users.js";
+import { ok, professionalReviewView, professionalView } from "../views/index.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { hhmm, likeEscape, nowLocal, parseLocal, startOfLocalDay } from "../utils/helpers.js";
@@ -32,9 +32,12 @@ export const list = asyncHandler(async (req, res) => {
  * @description: GET /professionals/:id returns one public profile.
  */
 export const get = asyncHandler(async (req, res) => {
-  const user = await findUserById(Number(req.params.id));
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, "professional id must be a positive integer");
+  const user = await findUserById(id);
   if (!user || !isProfessional(user.role)) throw new ApiError(404, "professional not found");
-  return ok(res, professionalView(user));
+  const reviews = await listProfessionalReviews(user.id);
+  return ok(res, { ...professionalView(user), reviews: reviews.map(professionalReviewView) });
 });
 
 /*

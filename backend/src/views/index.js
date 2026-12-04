@@ -62,6 +62,16 @@ export function professionalView(u) {
   };
 }
 
+/** Public review entry linked to a completed appointment and patient rating. */
+export function professionalReviewView(review) {
+  return {
+    id: review.rating_id,
+    rating: Number(review.rating),
+    comment: review.review ?? "",
+    dateLabel: dateLabel(review.created_at),
+  };
+}
+
 /** Booking with human labels in the app time zone. */
 export function bookingView(b) {
   return {

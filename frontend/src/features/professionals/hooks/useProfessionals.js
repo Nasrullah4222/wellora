@@ -9,11 +9,10 @@ import { professionalService } from "../services/professionalService";
 export function useProfessionals(role) {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [specialty, setSpecialty] = useState("");
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(search.trim()), 300);
     return () => window.clearTimeout(t);
   }, [search]);
-  const query = useAsync(() => professionalService.list({ role, q: debounced, specialty }), [role, debounced, specialty]);
-  return { ...query, search, setSearch, specialty, setSpecialty };
+  const query = useAsync(() => professionalService.list({ role, q: debounced }), [role, debounced]);
+  return { ...query, search, setSearch };
 }

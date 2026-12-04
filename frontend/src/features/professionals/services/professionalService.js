@@ -5,4 +5,5 @@
 import { api, unwrap } from "@/shared/lib/api";
 export const professionalService = {
   list: (params) => unwrap(api.get("/professionals", { params })),
+  get: (id) => unwrap(api.get(`/professionals/${id}`)),
 };

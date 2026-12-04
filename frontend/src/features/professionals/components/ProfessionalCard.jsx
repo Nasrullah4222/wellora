@@ -1,12 +1,12 @@
 /*
  * @feature: Professional Card
- * @description: Directory card showing name, specialty, experience, rating and fee
+ * @description: Directory card showing name, specialty, rating and fee
  *               with a "Book" call-to-action (as designed in Find Doctors / Book a Nurse).
  */
 import { Avatar } from "@/shared/components/Avatar";
 import { Icon } from "@/shared/components/Icon";
 import { money } from "@/shared/lib/format";
-export function ProfessionalCard({ pro, onBook }) {
+export function ProfessionalCard({ pro, onBook, onView }) {
   const unit = pro.role === "nurse" ? "/ visit" : "/ consult";
   return (
     <article className="panel flex flex-col gap-4 p-5">
@@ -26,10 +26,12 @@ export function ProfessionalCard({ pro, onBook }) {
                 {pro.city}
               </span>
             )}
-            <span className="flex items-center gap-1">
-              <Icon name="briefcase" size={14} />
-              {pro.experienceYears} yrs
-            </span>
+            {pro.role === "nurse" && (
+              <span className="flex items-center gap-1">
+                <Icon name="briefcase" size={14} />
+                {pro.experienceYears} yrs
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -42,9 +44,14 @@ export function ProfessionalCard({ pro, onBook }) {
             <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">Virtual</span>
           )}
         </div>
-        <button className="btn-primary" onClick={() => onBook(pro)}>
-          Book
-        </button>
+        <div className="flex gap-2">
+          <button className="btn-outline" onClick={onView}>
+            View profile
+          </button>
+          <button className="btn-primary" onClick={() => onBook(pro)}>
+            Book
+          </button>
+        </div>
       </div>
     </article>
   );
