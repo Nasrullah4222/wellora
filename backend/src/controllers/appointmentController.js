@@ -10,6 +10,7 @@ import {
   acceptAppointmentRequest,
   addMeetingLink,
   cancelAppointmentRequest,
+  createDirectAppointment,
   createAppointmentRequest,
   declineAppointmentRequest,
   getAvailability as loadAvailability,
@@ -62,6 +63,15 @@ export const requestSchema = z
       }
     }
   });
+
+export const directRequestSchema = z.object({
+  providerId: z.number().int().positive(),
+  mode: z.enum([VISIT.VIRTUAL, VISIT.IN_PERSON]),
+  service: z.string().trim().min(2).max(100),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  timezone: z.string().min(1).max(64).default(env.timezone).refine(validTimezone, "Invalid timezone."),
+});
 
 const availabilityEntry = z.object({
   dayOfWeek: z.number().int().min(1).max(7),
@@ -123,6 +133,16 @@ export const createRequest = asyncHandler(async (req, res) => {
   const appointment = await createAppointmentRequest({
     patientId: req.user.id,
     input: { ...req.body, scheduledAt, mode: req.body.mode },
+    io: req.app.get("io"),
+  });
+  return ok(res, bookingView(appointment), 201);
+});
+
+export const createDirect = asyncHandler(async (req, res) => {
+  const scheduledAt = scheduledAtFromBody(req.body);
+  const appointment = await createDirectAppointment({
+    patientId: req.user.id,
+    input: { ...req.body, scheduledAt },
     io: req.app.get("io"),
   });
   return ok(res, bookingView(appointment), 201);

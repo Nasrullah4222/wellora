@@ -2,6 +2,7 @@ import { api, unwrap } from "@/shared/lib/api";
 
 export const appointmentService = {
   create: (input) => unwrap(api.post("/appointments/requests", input)),
+  createDirect: (input) => unwrap(api.post("/appointments/direct", input)),
   get: (id) => unwrap(api.get(`/appointments/${id}`)),
   list: (status) => unwrap(api.get("/appointments", { params: status ? { status } : {} })),
   cancel: (id) => unwrap(api.post(`/appointments/${id}/cancel`)),

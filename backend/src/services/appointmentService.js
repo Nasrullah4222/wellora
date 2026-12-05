@@ -8,11 +8,12 @@ import {
   lockPaidAmountCents,
   refundPayment,
 } from "../models/payments.js";
-import { findOrCreateService, findBookingById } from "../models/appointments.js";
+import { findOrCreateService, findBookingById, insertDirectAppointment, lockProvider } from "../models/appointments.js";
 import {
   assignAppointment,
   countOpenRecipients,
   createAppointmentNotification,
+  hasScheduleConflict,
   createRecipient,
   expireOtherRecipients,
   expireRecipients,
@@ -21,7 +22,6 @@ import {
   getAppointmentRecipientUsers,
   getServiceDuration,
   hasRecipient,
-  hasScheduleConflict,
   insertRequestAppointment,
   isProviderScheduled,
   listRecipientsWithNames,
@@ -141,6 +141,68 @@ export async function createAppointmentRequest({ patientId, input, io }) {
     io?.to(providerRoom(recipient.id)).emit("appointment:request:new", providerPayload);
   }
   io?.to(userRoom(patientId)).emit("appointment:searching", booking);
+  return booking;
+}
+
+export async function createDirectAppointment({ patientId, input, io }) {
+  const appointmentId = await transaction(async (conn) => {
+    const provider = await lockProvider(conn, input.providerId);
+    if (!provider || provider.role !== ROLES.DOCTOR) {
+      throw new ApiError(404, "Doctor not found.");
+    }
+    if (!provider.accepting) {
+      throw new ApiError(409, "This doctor is not currently accepting appointments.");
+    }
+
+    const serviceId = await findOrCreateService(conn, input.service, toDbVisit(input.mode));
+    const durationMinutes = await getServiceDuration(conn, serviceId);
+    const scheduleMode = input.mode === "in_person" ? "virtual" : input.mode;
+    if (!(await isProviderScheduled(conn, {
+      providerId: input.providerId,
+      scheduledAt: input.scheduledAt,
+      durationMinutes,
+      mode: scheduleMode,
+    }))) {
+      throw new ApiError(409, "This doctor is not available during the selected time.");
+    }
+    if (await hasScheduleConflict(conn, {
+      providerId: input.providerId,
+      scheduledAt: input.scheduledAt,
+      durationMinutes,
+    })) {
+      throw new ApiError(409, "This doctor already has an appointment during that time.");
+    }
+
+    const id = await insertDirectAppointment(conn, {
+      patientId,
+      providerId: input.providerId,
+      serviceId,
+      scheduledAt: input.scheduledAt,
+    });
+    await createPendingPayment(conn, {
+      appointmentId: id,
+      amountCents: feeCentsForRole(ROLES.DOCTOR),
+    });
+    await createAppointmentNotification(conn, {
+      userId: input.providerId,
+      appointmentId: id,
+      type: "appointment_scheduled",
+      title: "New appointment scheduled",
+      message: "A patient scheduled an appointment with you.",
+    });
+    await createAppointmentNotification(conn, {
+      userId: patientId,
+      appointmentId: id,
+      type: "appointment_scheduled",
+      title: "Appointment scheduled",
+      message: "Your appointment with the selected doctor is scheduled.",
+    });
+    return id;
+  });
+
+  const booking = await findBookingById(appointmentId);
+  io?.to(userRoom(patientId)).emit("appointment:provider:assigned", booking);
+  io?.to(providerRoom(input.providerId)).emit("appointment:provider:assigned", booking);
   return booking;
 }
 

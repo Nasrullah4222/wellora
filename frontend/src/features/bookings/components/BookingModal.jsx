@@ -30,6 +30,7 @@ export function BookingModal({ professional, onClose, onBooked }) {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [bookingStatus, setBookingStatus] = useState("pending");
   // Reload free slots whenever the date changes.
   useEffect(() => {
     let cancelled = false;
@@ -48,7 +49,19 @@ export function BookingModal({ professional, onClose, onBooked }) {
     setSubmitting(true);
     setError(null);
     try {
-      await bookingService.create({ professionalId: professional.id, visitType, service, date, time, notes });
+      if (!isNurse) {
+        const appointment = await bookingService.createDirect({
+          providerId: professional.id,
+          mode: visitType,
+          service,
+          date,
+          time,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        });
+        setBookingStatus(appointment.status);
+      } else {
+        await bookingService.create({ professionalId: professional.id, visitType, service, date, time, notes });
+      }
       setStep(3);
     } catch (e) {
       setError(getErrorMessage(e));
@@ -57,7 +70,7 @@ export function BookingModal({ professional, onClose, onBooked }) {
       setSubmitting(false);
     }
   }
-  const titles = { 1: "Choose your care details", 2: "Review your booking", 3: "Request sent" };
+  const titles = { 1: "Choose your care details", 2: "Review your booking", 3: isNurse ? "Request sent" : "Appointment scheduled" };
   const visitChoices = isNurse
     ? [{ value: "home", icon: "nurse", title: "Home visit", text: "Care at your address" }]
     : [
@@ -169,14 +182,16 @@ export function BookingModal({ professional, onClose, onBooked }) {
           </div>
           <div className="flex items-start gap-2 rounded-xl bg-brand-soft p-3 text-sm text-brand">
             <Icon name="shield" size={17} />
-            Payment is only captured after the professional accepts this booking.
+            {isNurse
+              ? "Payment is only captured after the professional accepts this booking."
+              : "This appointment will be scheduled immediately. Payment has not been captured."}
           </div>
           <div className="flex justify-end gap-2">
             <button className="btn-outline" onClick={() => setStep(1)}>
               Back
             </button>
             <button className="btn-primary" disabled={submitting} onClick={submit}>
-              {submitting ? "Sending..." : "Submit booking request"}
+              {submitting ? "Scheduling..." : isNurse ? "Submit booking request" : "Schedule appointment"}
             </button>
           </div>
         </div>
@@ -187,11 +202,15 @@ export function BookingModal({ professional, onClose, onBooked }) {
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green">
             <Icon name="check" size={28} />
           </span>
-          <h3 className="text-lg font-bold">Your booking request has been sent</h3>
+          <h3 className="text-lg font-bold">
+            {isNurse ? "Your booking request has been sent" : "Your appointment is scheduled"}
+          </h3>
           <p className="text-sm text-muted">
-            {professional.fullName} has been asked to confirm {date} at {time}. No payment has been captured yet.
+            {isNurse
+              ? `${professional.fullName} has been asked to confirm ${date} at ${time}. No payment has been captured yet.`
+              : `Your appointment with ${professional.fullName} is scheduled for ${date} at ${time}. No payment has been captured yet.`}
           </p>
-          <StatusBadge status="pending" />
+          <StatusBadge status={bookingStatus} />
           <button className="btn-primary mt-2 w-full" onClick={onBooked}>
             Done
           </button>
