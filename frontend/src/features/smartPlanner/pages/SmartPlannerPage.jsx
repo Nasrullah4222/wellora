@@ -152,7 +152,7 @@ export default function SmartPlannerPage() {
     <>
       <PageHeader
         title="Smart Planner"
-        subtitle="Turn a medical report into a gentle, personalized wellness routine."
+        subtitle="Turn a diagnosis report into a gentle, personalized wellness routine."
       />
 
       <section className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-[#174b64] to-brand p-6 text-white shadow-sm sm:p-8">
@@ -223,8 +223,8 @@ export default function SmartPlannerPage() {
                 <EmptyState
                   icon="file"
                   title="No care-team reports available"
-                  text="Reports uploaded by your doctor or nurse will appear in Medical Reports."
-                  action={<Link className="btn-primary mt-2" to="/reports">Open Medical Reports</Link>}
+                  text="Reports uploaded by your doctor or nurse will appear in Diagnosis Reports."
+                  action={<Link className="btn-primary mt-2" to="/reports">Open Diagnosis Reports</Link>}
                 />
               )}
             </section>

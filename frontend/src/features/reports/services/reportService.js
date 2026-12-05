@@ -1,6 +1,6 @@
 /*
  * @feature: Reports API Service
- * @description: List, upload (multipart) and download medical reports, plus the
+ * @description: List, upload (multipart) and download diagnosis reports, plus the
  *               professional's patient list used by the upload form.
  */
 import { api, unwrap } from "@/shared/lib/api";

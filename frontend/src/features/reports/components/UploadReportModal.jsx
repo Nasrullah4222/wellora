@@ -35,7 +35,7 @@ export function UploadReportModal({ onClose, onUploaded }) {
     }
   }
   return (
-    <Modal title="Upload medical report" subtitle="Stored securely and visible only to the patient and their care team." onClose={onClose}>
+    <Modal title="Upload diagnosis report" subtitle="Stored securely and visible only to the patient and their care team." onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="field-label">
           Patient
@@ -52,7 +52,7 @@ export function UploadReportModal({ onClose, onUploaded }) {
           <p className="text-sm text-muted">You can upload reports once you have an accepted booking with a patient.</p>
         )}
         <label className="field-label">
-          Report title
+          Diagnosis report title
           <input
             className="input"
             required
@@ -82,7 +82,7 @@ export function UploadReportModal({ onClose, onUploaded }) {
             Cancel
           </button>
           <button className="btn-primary" disabled={saving}>
-            {saving ? "Uploading..." : "Upload report"}
+            {saving ? "Uploading..." : "Upload diagnosis report"}
           </button>
         </div>
       </form>

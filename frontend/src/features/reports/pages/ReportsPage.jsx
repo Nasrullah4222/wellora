@@ -1,5 +1,5 @@
 /*
- * @feature: Medical Reports Page
+ * @feature: Diagnosis Reports Page
  * @description: Patients view and download their documents; nurses/doctors see
  *               reports of patients they care for and can upload new ones.
  */
@@ -45,12 +45,12 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
-        title={isPro ? "Patient reports" : "Your medical documents"}
+        title={isPro ? "Patient diagnosis reports" : "Your diagnosis reports"}
         subtitle="Encrypted in transit and available only to authorized care providers."
         action={
           isPro ? (
             <button className="btn-primary" onClick={() => setUploading(true)}>
-              <Icon name="upload" size={17} /> Upload report
+              <Icon name="upload" size={17} /> Upload diagnosis report
             </button>
           ) : undefined
         }
@@ -100,8 +100,8 @@ export default function ReportsPage() {
         ) : (
           <EmptyState
             icon="file"
-            title="No reports yet"
-            text={isPro ? "Upload a report for one of your patients." : "Reports shared by your care team will appear here."}
+            title="No diagnosis reports yet"
+            text={isPro ? "Upload a diagnosis report for one of your patients." : "Diagnosis reports shared by your care team will appear here."}
           />
         )}
       </div>
@@ -111,7 +111,7 @@ export default function ReportsPage() {
           onClose={() => setUploading(false)}
           onUploaded={() => {
             setUploading(false);
-            notify("Medical report uploaded securely");
+            notify("Diagnosis report uploaded securely");
             void reload();
           }}
         />
