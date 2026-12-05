@@ -31,6 +31,7 @@ export default function AppointmentsPage() {
     if (event.startsWith("appointment:request:") ||
         event === "appointment:provider:assigned" ||
         event === "appointment:request:accepted" ||
+        event === "appointment:payment:paid" ||
         event === "appointment:requests:sync" ||
         event === "appointment:meeting:ready") void reload();
     if (event === "appointment:request:already_accepted") {
