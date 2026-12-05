@@ -8,6 +8,7 @@ import { appointmentService } from "@/features/appointments/services/appointment
 export const bookingService = {
   list: (status) => unwrap(api.get("/appointments", { params: status ? { status } : {} })),
   create: (input) => appointmentService.create(input),
+  createDirect: (input) => appointmentService.createDirect(input),
   updateStatus: (id, status) => unwrap(api.patch(`/bookings/${id}/status`, { status })),
   accept: (id) => appointmentService.accept(id),
   decline: (id) => appointmentService.decline(id),

@@ -216,6 +216,18 @@ export async function insertAppointment(conn, a) {
   return rows[0].appointment_id;
 }
 
+export async function insertDirectAppointment(conn, appointment) {
+  const { rows } = await exec(
+    `INSERT INTO Appointments
+       (patient_id, provider_id, service_id, status, requested_at, accepted_at, scheduled_at)
+     VALUES ($1, $2, $3, 'ACCEPTED', NOW(), NOW(), $4)
+     RETURNING appointment_id`,
+    [appointment.patientId, appointment.providerId, appointment.serviceId, appointment.scheduledAt],
+    conn,
+  );
+  return rows[0].appointment_id;
+}
+
 /** Sets the new status and the matching timestamp column. */
 export async function setStatus(conn, id, dbStatus) {
   const stamp = dbStatus === "ACCEPTED" ? ", accepted_at = NOW()" : dbStatus === "COMPLETED" ? ", completed_at = NOW()" : "";

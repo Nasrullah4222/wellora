@@ -48,6 +48,7 @@ router.post("/bookings/:id/confirm", requireRoles(PATIENT), validate(bookings.co
 router.post("/bookings/:id/dispute", requireRoles(PATIENT), validate(bookings.disputeSchema, "please describe what went wrong"), bookings.dispute);
 
 router.post("/appointments/requests", requireRoles(PATIENT), rateLimit({ limit: 5, keyPrefix: "appointment-request" }), validate(appointments.requestSchema, "please complete all appointment details"), appointments.createRequest);
+router.post("/appointments/direct", requireRoles(PATIENT), rateLimit({ limit: 5, keyPrefix: "direct-appointment" }), validate(appointments.directRequestSchema, "please complete all appointment details"), appointments.createDirect);
 router.get("/appointments", CARE_ROLES, bookings.list);
 router.get("/appointments/:id", CARE_ROLES, appointments.get);
 router.post("/appointments/:id/accept", PROVIDER_ROLES, appointments.accept);

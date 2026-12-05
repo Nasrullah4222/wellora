@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { requestSchema, availabilitySchema, meetingSchema } from "../src/controllers/appointmentController.js";
+import { requestSchema, directRequestSchema, availabilitySchema, meetingSchema } from "../src/controllers/appointmentController.js";
 import {
   haversineKm,
   isScheduleEligible,
@@ -32,6 +32,24 @@ test("virtual doctor request requires a selected meeting platform", () => {
     time: "10:00",
   });
   assert.equal(result.success, false);
+});
+
+test("direct doctor appointment requires a selected provider and supports in-person visits", () => {
+  const result = directRequestSchema.safeParse({
+    providerId: 12,
+    mode: "in_person",
+    service: "Follow-up consultation",
+    date: "2030-01-03",
+    time: "10:00",
+  });
+  assert.equal(result.success, true);
+  assert.equal(directRequestSchema.safeParse({
+    providerId: 0,
+    mode: "in_person",
+    service: "Follow-up consultation",
+    date: "2030-01-03",
+    time: "10:00",
+  }).success, false);
 });
 
 test("appointment local times are interpreted in the submitted timezone", () => {
