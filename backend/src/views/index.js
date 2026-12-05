@@ -85,6 +85,7 @@ export function bookingView(b) {
     dateLabel: dateLabel(b.scheduledAt),
     timeLabel: timeLabel(b.scheduledAt),
     feeCents: b.feeCents,
+    paymentStatus: b.paymentStatus,
     isEmergency: b.isEmergency,
     ...(b.serviceAddress ? { serviceAddress: b.serviceAddress } : {}),
     serviceLatitude: b.serviceLatitude,
