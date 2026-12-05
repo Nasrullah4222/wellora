@@ -34,6 +34,10 @@ export const fromDbVisit = (type) => String(type).toLowerCase();
 export const ACTIVE_DB_STATUSES = ["PENDING", "ACCEPTED", "IN_PROGRESS"]; // occupy a time slot
 export const CARE_DB_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED"]; // provider <-> patient care relationship
 
+export function canCompleteAppointment(role, isPaid) {
+  return role !== ROLES.DOCTOR || isPaid;
+}
+
 /** Hourly start times of a professional's working day. */
 export const DAY_SLOTS = ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00"];
 

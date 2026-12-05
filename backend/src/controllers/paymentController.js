@@ -13,6 +13,8 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { nowLocal } from "../utils/helpers.js";
 import { ApiError } from "../utils/ApiError.js";
 
+const providerRoom = (id) => `provider:${id}`;
+
 /*
  * @feature: Payment History
  * @description: GET /payments. Only PAID payments count toward the totals (REFUNDED ones are
@@ -39,7 +41,7 @@ export const confirmDemo = asyncHandler(async (req, res) => {
     throw new ApiError(400, "invalid booking id");
   }
 
-  await transaction(async (conn) => {
+  const providerId = await transaction(async (conn) => {
     const appointment = await lockAppointment(conn, appointmentId);
     if (!appointment || appointment.patient_id !== req.user.id) {
       throw new ApiError(404, "payment not found");
@@ -51,7 +53,9 @@ export const confirmDemo = asyncHandler(async (req, res) => {
     const payment = await markPendingPaymentPaid(conn, appointmentId);
     if (!payment) throw new ApiError(409, "this payment is no longer pending");
     await balanceOnAccept(conn, payment.providerId, payment.amountCents);
+    return payment.providerId;
   });
 
+  req.app.get("io")?.to(providerRoom(providerId)).emit("appointment:payment:paid", { appointmentId });
   return ok(res, { status: "paid", method: "Manual (demo)" });
 });

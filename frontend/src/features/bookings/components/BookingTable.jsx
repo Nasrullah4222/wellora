@@ -112,13 +112,18 @@ export function BookingTable({ bookings, role, busyId, onStatus, onReview, onRef
                 </>
               )}
               {isPro && (b.status === "accepted" || b.status === "in_progress") && (
-                <button
-                  className="btn-outline !px-3 !py-2"
-                  disabled={busy}
-                  onClick={() => onStatus(b.id, "completed", "Marked as completed")}
-                >
-                  Mark completed
-                </button>
+                <>
+                  <button
+                    className="btn-outline !px-3 !py-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={busy || (role === "doctor" && b.paymentStatus !== "paid")}
+                    onClick={() => onStatus(b.id, "completed", "Marked as completed")}
+                  >
+                    Mark completed
+                  </button>
+                  {role === "doctor" && b.paymentStatus !== "paid" && (
+                    <span className="text-xs text-muted">Waiting for patient payment.</span>
+                  )}
+                </>
               )}
               {!isPro && (b.status === "pending" || b.status === "accepted") && (
                 <button

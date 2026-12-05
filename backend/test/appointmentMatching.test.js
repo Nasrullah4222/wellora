@@ -6,6 +6,7 @@ import {
   isScheduleEligible,
   isWithinServiceRadius,
 } from "../src/models/appointmentRequests.js";
+import { canCompleteAppointment, ROLES } from "../src/models/constants.js";
 import { createMeetingForAppointment } from "../src/services/meetingProvider.js";
 import { parseLocal } from "../src/utils/helpers.js";
 
@@ -93,6 +94,12 @@ test("providers without saved schedules can receive requests, while saved schedu
   assert.equal(isScheduleEligible(false, false), true);
   assert.equal(isScheduleEligible(true, false), false);
   assert.equal(isScheduleEligible(true, true), true);
+});
+
+test("doctors cannot complete appointments until payment is paid", () => {
+  assert.equal(canCompleteAppointment(ROLES.DOCTOR, false), false);
+  assert.equal(canCompleteAppointment(ROLES.DOCTOR, true), true);
+  assert.equal(canCompleteAppointment(ROLES.NURSE, false), true);
 });
 
 test("meeting links must be secure and use a supported meeting host", () => {

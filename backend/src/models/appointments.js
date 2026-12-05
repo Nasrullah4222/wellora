@@ -46,6 +46,7 @@ function mapBooking(r) {
     notes: "",
     scheduledAt: r.scheduled_at,
     feeCents: r.paid_amount != null ? toCents(r.paid_amount) : providerRole ? feeCentsForRole(providerRole) : 0,
+    paymentStatus: r.payment_status ? r.payment_status.toLowerCase() : null,
     isEmergency: Boolean(r.is_emergency),
     serviceAddress: r.service_address ?? "",
     serviceLatitude: r.service_latitude == null ? null : Number(r.service_latitude),

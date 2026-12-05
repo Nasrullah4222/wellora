@@ -28,6 +28,7 @@ export function useAppointmentSocket(onEvent) {
       "appointment:request:accepted",
       "appointment:provider:assigned",
       "appointment:provider:location",
+      "appointment:payment:paid",
       "appointment:meeting:ready",
       "appointment:searching",
       "provider:availability:update",

@@ -12,7 +12,7 @@
  */
 import { z } from "zod";
 import { transaction } from "../config/database.js";
-import { BOOKING, ROLES, canTransition, fromDbStatus, isProfessional, toDbStatus } from "../models/constants.js";
+import { BOOKING, ROLES, canCompleteAppointment, canTransition, fromDbStatus, isProfessional, toDbStatus } from "../models/constants.js";
 import {
   findBookingById, listBookings, lockAppointment, lockProvider, setStatus,
 } from "../models/appointments.js";
@@ -82,6 +82,12 @@ export const updateStatus = asyncHandler(async (req, res) => {
     if (!canTransition(req.user.role, current, next)) {
       throw new ApiError(422, `this booking is ${current.replace("_", " ")} and cannot be changed to ${next.replace("_", " ")}`);
     }
+    const paidAmount = next === BOOKING.COMPLETED
+      ? await lockPaidAmountCents(conn, row.appointment_id)
+      : null;
+    if (next === BOOKING.COMPLETED && !canCompleteAppointment(req.user.role, paidAmount !== null)) {
+      throw new ApiError(409, "The patient must complete payment before this appointment can be marked completed.");
+    }
     await setStatus(conn, row.appointment_id, toDbStatus(next));
 
     if (next === BOOKING.ACCEPTED) {
@@ -89,8 +95,7 @@ export const updateStatus = asyncHandler(async (req, res) => {
       await createPendingPayment(conn, { appointmentId: row.appointment_id, amountCents: pro });
     } else if (next === BOOKING.COMPLETED) {
       await requestValidation(conn, row.appointment_id);
-      const paid = await lockPaidAmountCents(conn, row.appointment_id);
-      if (paid != null) await balanceOnComplete(conn, row.provider_id, paid);
+      if (paidAmount != null) await balanceOnComplete(conn, row.provider_id, paidAmount);
     } else if (next === BOOKING.CANCELLED) {
       const paid = await lockPaidAmountCents(conn, row.appointment_id);
       if (paid != null) {
